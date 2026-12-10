@@ -1491,3 +1491,9 @@ a.market-pair:active { opacity: 0.8; }
   font-size: 18px;
   font-weight: 750;
 }
+
+/* v15.10: Test-pott-kortet klipper inte längre texten */
+.pot-card .row-sub { white-space: normal; overflow: visible; text-overflow: clip; }
+.pot-card .row-meta { align-self: flex-start; }
+/* v15.10: reglerna klipps inte längre med "…" */
+.rule-item .row-title, .rule-item .row-sub { white-space: normal; overflow: visible; text-overflow: clip; }

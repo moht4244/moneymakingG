@@ -1,5 +1,5 @@
 /* Moneymaking G service worker — network-first for the shell (index + JS), cache-first for assets */
-const CACHE = "moneymaking-g-v15.9";
+const CACHE = "moneymaking-g-v15.10";
 const PRECACHE = [
   "./css/app.css",
   "./sounds/kaching.wav",
@@ -32,9 +32,9 @@ self.addEventListener("message", (event) => {
 
 function isShell(request, url) {
   const dest = request.destination;
-  if (dest === "script" || dest === "document") return true;
+  if (dest === "script" || dest === "document" || dest === "style") return true;
   const path = url.pathname;
-  return /\/index\.html$|\/sw\.js$|\/js\/[^/]+\.js$|\/version\.txt$|\/$/.test(path);
+  return /\/index\.html$|\/sw\.js$|\/js\/[^/]+\.js$|\/css\/[^/]+\.css$|\/version\.txt$|\/$/.test(path);
 }
 
 self.addEventListener("fetch", (event) => {

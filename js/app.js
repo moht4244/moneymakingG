@@ -598,6 +598,14 @@
     return `<a class="btn btn-primary" href="${h(link.url)}" target="_blank" rel="noopener">${h(link.button || ("Öppna på " + link.label))}</a>`;
   }
 
+  // Botarnas bevakning kan sakna symbol (bara mint + sammanfattning): visa kort adress i stället för "?".
+  function watchName(w) {
+    if (w && w.symbol) return String(w.symbol);
+    if (w && w.name) return String(w.name);
+    const m = w && w.mint ? String(w.mint) : "";
+    return m ? m.slice(0, 4) + "…" + m.slice(-4) : "Okänd coin";
+  }
+
   function potCard(pot) {
     if (!pot) return "";
     const eq = Number(pot.equity_usd || 0);
@@ -1039,10 +1047,10 @@
       ${watching.length ? `<div class="card">
         <div class="card-h">Botarnas aktiva bevakning</div>
         ${watching.map((w) => assetRow(w, `
-            ${tokenAvatar(w.symbol, w.mint)}
+            ${tokenAvatar(watchName(w), w.mint)}
             <div class="row-body">
-              <div class="row-title">${h(w.symbol)}${laneChip(laneOf(w))}</div>
-              <div class="row-sub">${h(reasonText(w.reason || w.name || ""))}</div>
+              <div class="row-title">${h(watchName(w))}${laneChip(laneOf(w))}</div>
+              <div class="row-sub">${h(reasonText(w.reason || w.name || w.summary || ""))}${w.bot_name ? ` · ${h(botMeta(w.bot_name).label)}` : ""}</div>
             </div>
             <div class="row-meta"><div class="tiny">${w.score != null ? "Score " + h(w.score) : ""}</div></div>
             ${coinHrefOf(w) ? svg("chev") : ""}`, "row has-avatar")).join("")}
@@ -1525,8 +1533,11 @@
     const split = {
       memecoin: hs.memecoin != null ? hs.memecoin : ((lanes.memecoins && lanes.memecoins.pct != null) ? lanes.memecoins.pct : 50),
       majors: hs.majors != null ? hs.majors : ((lanes.majors && lanes.majors.pct != null) ? lanes.majors.pct : 40),
-      reserve: hs.reserve != null ? hs.reserve : 10
+      reserve: hs.reserve != null ? hs.reserve : 10,
+      assets: hs.assets != null ? hs.assets : ((hs.stocks || 0) + (hs.gold || 0) + (hs.commodities || 0))
     };
+    const eqNow = Number(d.equity_usd || 0);
+    const cashPctNow = eqNow > 0 ? Math.max(0, Math.round((Number(d.cash_usd || 0) / eqNow) * 100)) : null;
     const mode = d.mode || "PAPER";
     const levLocked = lev.locked !== false && !lev.unlocked;
     const levCap = lev.allowed_leverage || (levLocked ? 1 : 3);
@@ -1565,13 +1576,13 @@
       <p class="rules-lead">Här är reglerna botarna följer just nu. De skyddar kontot. Inget ändras förrän du godkänner det i appen — aldrig i Telegram.</p>
 
       ${riskMeter(d.risk)}
-      ${window.DeskFun ? DeskFun.laneGauge(state.lanes) : ""}
+      ${window.DeskFun ? DeskFun.laneGauge(state.lanes, state.desk) : ""}
 
       ${paused ? `<div class="card"><div class="card-h">Köppaus</div><div class="rule-item"><div class="row-title">Nya köp är pausade</div><div class="row-sub">${h(d.entries_paused_reason || "Kontot är pausat just nu.")}</div></div></div>` : ""}
 
       <div class="card">
         <div class="card-h">Riskgränser</div>
-        <div class="rule-item"><div class="row-title">Högst ${h(tradePct)} % per affär</div><div class="row-sub">Botarna får inte riskera mer än så av värdet i en enda trade.</div></div>
+        <div class="rule-item"><div class="row-title">Högst ${h(String(Math.round(Number(tradePct) * 10) / 10).replace(".", ","))} % per affär</div><div class="row-sub">Botarna får inte riskera mer än så av värdet i en enda trade.</div></div>
         <div class="rule-item"><div class="row-title">Dagen −${h(dailyLim)} %: stopp för nya köp</div><div class="row-sub">Om dagen går så mycket back stoppas nya köp resten av dagen.</div></div>
         <div class="rule-item"><div class="row-title">Veckan −${h(weekLim)} %: halv storlek</div><div class="row-sub">Om veckan går så mycket back handlar botarna med halv storlek.</div></div>
         <div class="rule-item"><div class="row-title">−${h(ddLim)} % från toppen: paus</div><div class="row-sub">Om värdet faller så mycket från toppen pausas nya köp.</div></div>
@@ -1582,7 +1593,7 @@
         <div class="rule-item"><div class="row-title">Högst 50 % i ett spår eller en coin</div><div class="row-sub">Ingen marknad får ta mer än hälften av kontot.</div></div>
         <div class="rule-item"><div class="row-title">Minst 10 % i reserv</div><div class="row-sub">En tiondel ska alltid ligga undan.</div></div>
         <div class="rule-item"><div class="row-title">Högst 15 procentenheter per flytt, en gång per dygn</div><div class="row-sub">Botarna får inte flytta mer än så, och inte oftare än en gång på 24 timmar.</div></div>
-        <div class="rule-item"><div class="row-title">Fördelning nu</div><div class="row-sub">${h(split.memecoin)} % memecoins · ${h(split.majors)} % större coins · ${h(split.reserve)} % reserv.</div></div>
+        <div class="rule-item"><div class="row-title">Fördelning (mål)</div><div class="row-sub">${h(split.memecoin)} % memecoins · ${h(split.majors)} % större coins · ${h(split.assets)} % tillgångar${cashPctNow != null ? `. Kassa just nu: ${h(cashPctNow)} % av kontot` : ""}.</div></div>
       </div>
 
       ${window.DeskFun ? DeskFun.laneHistory(state.lanes) : ""}

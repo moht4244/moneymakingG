@@ -206,14 +206,15 @@
       <button class="btn btn-small" data-sound-toggle>${on ? "🔊 På" : "🔇 Av"}</button></div>`;
   }
 
-  function laneGauge(L) {
+  function laneGauge(L, D) {
     if (!L || !L.health) return "";
     const H = L.health, s = H.split || {};
+    const cashTxt = (D && Number(D.equity_usd) > 0 && D.cash_usd != null) ? ` · kassa just nu ${Math.round(Number(D.cash_usd) / Number(D.equity_usd) * 100)}%` : "";
     const bar = (lab, v, col) => `<div class="lh-row"><span class="lh-l">${lab}</span><div class="lh-bar"><span style="width:${Math.max(2, Math.min(100, v))}%;background:${col}"></span></div><span class="lh-v nums">${Math.round(v)}</span></div>`;
     return `<div class="card fun-card"><div class="card-h">Memecoins mot större coins</div>
       ${bar("🐸 Memecoins", H.memecoin, "#FF9F0A")}${bar("🏦 Större coins", H.majors, "#0A84FF")}
       <div class="muted small" style="margin-top:6px">${h(H.verdict)}. Hälsa 0–100, senaste ${h(H.window_days || 10)} dagarna.</div>
-      <div class="small" style="margin-top:4px">Fördelning nu: memecoins ${h(s.memecoin)}% · större coins ${h(s.majors)}% · reserv ${h(s.reserve)}%</div></div>`;
+      <div class="small" style="margin-top:4px">Fördelning (mål): memecoins ${h(s.memecoin)}% · större coins ${h(s.majors)}% · tillgångar ${h(s.assets != null ? s.assets : (Number(s.stocks || 0) + Number(s.gold || 0) + Number(s.commodities || 0)))}%${cashTxt}</div></div>`;
   }
 
   function laneHistory(L) {
