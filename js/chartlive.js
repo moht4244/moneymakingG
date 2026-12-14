@@ -37,6 +37,21 @@
   function isMint(v) { const s = String(v || ""); return s.length >= 32 && s.length <= 44 && /^[1-9A-HJ-NP-Za-km-z]+$/.test(s); }
   function snap() { try { return (global.DeskAPI && DeskAPI._snap && DeskAPI._snap()) || {}; } catch (_) { return {}; } }
 
+  // GeckoTerminal allows ~30 requests/min: send its requests one at a time with a small gap, retry failures.
+  let gtChain = Promise.resolve();
+  function gtJSON(url) {
+    const run = async () => {
+      for (let i = 0; i < 3; i++) {
+        const j = await getJSON(url);
+        if (j) { await new Promise((r) => setTimeout(r, 250)); return j; }
+        await new Promise((r) => setTimeout(r, 1200 * (i + 1)));
+      }
+      return null;
+    };
+    const p = gtChain.then(run, run);
+    gtChain = p.catch(() => {});
+    return p;
+  }
   async function getJSON(url, timeout) {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), timeout || 8000);
@@ -189,8 +204,8 @@
   async function bestPool(mint) {
     const hit = poolCache.get(mint);
     if (hit && Date.now() - hit.at < 10 * M) return hit.pool;
-    let j = await getJSON(GT + "/tokens/" + encodeURIComponent(mint) + "/pools?page=1");
-    if (!j) { await new Promise((r) => setTimeout(r, 1500)); j = await getJSON(GT + "/tokens/" + encodeURIComponent(mint) + "/pools?page=1"); }
+    let j = await gtJSON(GT + "/tokens/" + encodeURIComponent(mint) + "/pools?page=1");
+    if (!j) { await new Promise((r) => setTimeout(r, 1500)); j = await gtJSON(GT + "/tokens/" + encodeURIComponent(mint) + "/pools?page=1"); }
     const ps = (j && j.data) || [];
     let best = null, bl = -1;
     for (const p of ps) {
@@ -208,8 +223,8 @@
     const pool = await bestPool(mint);
     if (!pool) return null;
     const [tf, agg, limit] = GT_TF[rangeId] || GT_TF["1D"];
-    let j = await getJSON(GT + "/pools/" + encodeURIComponent(pool) + "/ohlcv/" + tf + "?aggregate=" + agg + "&limit=" + limit + "&currency=usd&token=" + (tokenSide || "base"));
-    if (!j) { await new Promise((r) => setTimeout(r, 1500)); j = await getJSON(GT + "/pools/" + encodeURIComponent(pool) + "/ohlcv/" + tf + "?aggregate=" + agg + "&limit=" + limit + "&currency=usd&token=" + (tokenSide || "base")); }
+    let j = await gtJSON(GT + "/pools/" + encodeURIComponent(pool) + "/ohlcv/" + tf + "?aggregate=" + agg + "&limit=" + limit + "&currency=usd&token=" + (tokenSide || "base"));
+    if (!j) { await new Promise((r) => setTimeout(r, 1500)); j = await gtJSON(GT + "/pools/" + encodeURIComponent(pool) + "/ohlcv/" + tf + "?aggregate=" + agg + "&limit=" + limit + "&currency=usd&token=" + (tokenSide || "base")); }
     const list = j && j.data && j.data.attributes && j.data.attributes.ohlcv_list;
     if (!Array.isArray(list) || !list.length) return null;
     return { pool, pts: list.map((r) => ({ t: (+r[0]) * 1000, v: +r[4] })).filter((p) => isFinite(p.v) && p.v > 0 && p.t).sort((a, b) => a.t - b.t) };
@@ -560,6 +575,7 @@
     if (coin.stale) { try { coin.chart.chart.timeScale().fitContent(); } catch (_) {} }
     else fitWindow(coin.chart, range);
     const empty = document.getElementById("coin-chart-note");
+    coin.noHist = !n;
     if (!n) setStatus(host, "Ingen grafdata för den här coinen.");
     else if (coin.stale) {
       const last = pts[pts.length - 1];
@@ -607,6 +623,12 @@
     const t = tMs || Date.now();
     coin.pts.push({ t, v: px });
     pushTick(coin.chart, t, px);
+    if (coin.noHist && coin.chart.series.data().length >= 2) {
+      coin.noHist = false;
+      setStatus(coin.host, "");
+      applyMarkers(coin.chart, coinTrades(coin.mint, coin.sym), false);
+      setEntryLines(coin.chart, openPositionsFor(coin.mint, coin.sym));
+    }
     fitWindow(coin.chart, coin.range);
     updateCoinHeader(px, windowSlice(coin.pts, coin.range));
   }
