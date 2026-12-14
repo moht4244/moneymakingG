@@ -610,11 +610,12 @@
       // price source failed or was slow: try once more in the background
       coin.retried = true;
       setTimeout(() => { if (seq === coin.seq && document.getElementById("coin-live") === host) { coin.key = ""; mountCoin(c, range); } }, 6000);
-    } else if (n && res.source !== "desk") coin.retried = false;
-    else if (coin.stale) {
+    }
+    if (n && res.source !== "desk") coin.retried = false;
+    if (n && coin.stale) {
       const last = pts[pts.length - 1];
       setStatus(host, "Ingen handel i perioden " + r.label + ". Visar senaste handeln " + tipLabel(Math.floor(last.t / 1000)).replace(/:\d\d$/, "") + ".");
-    } else setStatus(host, "");
+    } else if (n) setStatus(host, res.source === "desk" ? "Visar deskens egna priser." : "");
     if (empty) empty.hidden = true;
     applyMarkers(coin.chart, coinTrades(mint, sym), false);
     setEntryLines(coin.chart, openPositionsFor(mint, sym));
