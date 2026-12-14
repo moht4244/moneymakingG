@@ -341,12 +341,15 @@
       try { vr = c.chart.timeScale().getVisibleRange(); } catch (_) {}
       const span = vr && vr.to > vr.from ? vr.to - vr.from : (times[times.length - 1] - times[0]) || 1;
       const width = (c.el && c.el.clientWidth) || 340;
-      const minGap = span * (46 / width);
-      let lastLabelT = -Infinity;
-      for (const mk of list) {
-        if (!mk.text) continue;
-        if (mk.time - lastLabelT < minGap) mk.text = "";
-        else lastLabelT = mk.time;
+      const pxPerSec = width / span;
+      const kept = [];
+      // sells (with P&L) get their label first, then buys; a label is dropped only if it would overlap one already placed
+      const order = list.filter((m) => m.text && m.shape === "arrowDown").concat(list.filter((m) => m.text && m.shape !== "arrowDown"));
+      for (const mk of order) {
+        const half = mk.text.length * 3.4 + 4;
+        const clash = kept.some((k) => Math.abs(k.time - mk.time) * pxPerSec < half + k.half);
+        if (clash) mk.text = "";
+        else kept.push({ time: mk.time, half });
       }
     }
     setMarkerPlugin(c, list);
@@ -554,6 +557,7 @@
     host.innerHTML = "";
     coin.host = host;
     coin.drawn = false;
+    if (coin.key.split("|")[0] !== key.split("|")[0]) coin.retried = false;
     coin.key = key;
     coin.range = range;
     coin.mint = mint;
@@ -602,6 +606,11 @@
     const empty = document.getElementById("coin-chart-note");
     coin.noHist = !n;
     if (!n) setStatus(host, "Ingen grafdata för den här coinen.");
+    if ((!n || res.source === "desk") && !coin.retried) {
+      // price source failed or was slow: try once more in the background
+      coin.retried = true;
+      setTimeout(() => { if (seq === coin.seq && document.getElementById("coin-live") === host) { coin.key = ""; mountCoin(c, range); } }, 6000);
+    } else if (n && res.source !== "desk") coin.retried = false;
     else if (coin.stale) {
       const last = pts[pts.length - 1];
       setStatus(host, "Ingen handel i perioden " + r.label + ". Visar senaste handeln " + tipLabel(Math.floor(last.t / 1000)).replace(/:\d\d$/, "") + ".");
