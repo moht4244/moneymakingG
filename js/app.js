@@ -310,7 +310,7 @@
     const dayU = Number(d.pnl_today_usd || 0);
     const dayP = d.pnl_today_pct;
     return `<section class="hero">
-      <div class="hero-kicker">Totalt värde</div>
+      <div class="hero-kicker">Totalt värde <span class="live-tick" hidden title="Priserna hämtas live var 10:e sekund"><span class="live-dot"></span>LIVE <span class="live-at"></span></span></div>
       <p class="hero-equity nums">${h(fmtUsd(d.equity_usd, { exact: true }))}</p>
       <div class="hero-pnl">
         ${pnlPill(totP)}
@@ -335,7 +335,7 @@
     const rows = keys.map(([id, lab]) => {
       const L = lanes[id] || {};
       const usdIn = L.usd;
-      return `<div class="row">
+      return `<div class="row" data-live-lane="${id}">
         <div class="row-body">
           <div class="row-title">${h(lab)}</div>
           <div class="row-sub">${usdIn != null ? h(fmtUsd(usdIn, { exact: true })) + " i spel" : ""}</div>
@@ -633,6 +633,7 @@
     if (state.error && !d) return errorView(state.error);
     const laneF = state.laneFilter || "all";
     const positions = (d.positions || []).filter((p) => matchesLane(p, laneF));
+    const allPos = d.positions || [];
     const lanes = d.lanes || null;
     const eq = Number(d.equity_usd || 0);
     const cash = Number(d.cash_usd || 0);
@@ -681,7 +682,7 @@
               <div class="asset-val nums">${h(fmtUsd(p.value_usd || p.size_usd, { exact: true }))}</div>
               ${pnlStack(p.pnl_pct, p.pnl_usd)}
             </div>
-            ${coinHrefOf(p) ? svg("chev") : ""}`, "row has-avatar asset-row", "")).join("") : `<div class="state" style="padding:26px 16px"><p>Inga öppna positioner i valt spår.</p></div>`}
+            ${coinHrefOf(p) ? svg("chev") : ""}`, "row has-avatar asset-row", `data-live-pos="${allPos.indexOf(p)}"`)).join("") : `<div class="state" style="padding:26px 16px"><p>Inga öppna positioner i valt spår.</p></div>`}
       </div>
     </div></div>`;
   }
@@ -1830,7 +1831,7 @@
         DeskAPI.getRequests ? DeskAPI.getRequests().catch(() => null) : null,
         DeskAPI.getUniverse ? DeskAPI.getUniverse().catch(() => null) : null
       ]);
-      if (desk) state.desk = desk;
+      if (desk) { state.desk = desk; if (window.DeskLive) DeskLive.setDesk(desk, DeskAPI._snap ? DeskAPI._snap() : null); }
       if (live) state.live = live;
       if (act) state.activity = act;
       if (ch) state.chatter = ch;
@@ -1897,6 +1898,7 @@
     requestAnimationFrame(() => {
       afterPaint();
       if (snap) restoreScroll(snap);
+      if (window.DeskLive) DeskLive.apply();
     });
   }
 
@@ -1959,7 +1961,7 @@
         DeskAPI.getMoods ? DeskAPI.getMoods().catch(() => null) : null,
         DeskAPI.getRequests ? DeskAPI.getRequests().catch(() => null) : null
       ]);
-      if (desk) state.desk = desk;
+      if (desk) { state.desk = desk; if (window.DeskLive) DeskLive.setDesk(desk, DeskAPI._snap ? DeskAPI._snap() : null); }
       if (live) state.live = live;
       if (act) state.activity = act;
       if (moods) state.moods = moods;
@@ -1971,6 +1973,9 @@
     } catch (_) {}
   }
   setInterval(pollSnapshot, 60000);
+  if (window.DeskLive) {
+    DeskLive.configure({ fmtUsd, fmtPct, chgClass, isUnlocked: () => !!(DeskAPI.isUnlocked && DeskAPI.isUnlocked()) });
+  }
 
   async function loadRoute() {
     const r = state.route;
@@ -1984,7 +1989,7 @@
       if (!state.desk) {
         state.loading = true;
         render();
-        state.desk = await DeskAPI.getState();
+        state.desk = await DeskAPI.getState(); if (window.DeskLive) DeskLive.setDesk(state.desk, DeskAPI._snap ? DeskAPI._snap() : null);
       }
       if (!state.fun) await loadFun();
       if (r.name === "home") {

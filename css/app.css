@@ -1497,3 +1497,13 @@ a.market-pair:active { opacity: 0.8; }
 .pot-card .row-meta { align-self: flex-start; }
 /* v15.10: reglerna klipps inte längre med "…" */
 .rule-item .row-title, .rule-item .row-sub { white-space: normal; overflow: visible; text-overflow: clip; }
+
+/* live-priser (v15.11) */
+.live-tick { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; letter-spacing: .06em; color: #0ecb81; background: rgba(14,203,129,.12); border-radius: 999px; padding: 1px 7px; }
+.live-tick[hidden] { display: none; }
+.live-tick .live-at { font-weight: 500; letter-spacing: 0; opacity: .85; font-variant-numeric: tabular-nums; }
+.live-dot { width: 6px; height: 6px; border-radius: 50%; background: #0ecb81; animation: pulse 2s ease-in-out infinite; }
+.live-up { animation: liveUp .8s ease; }
+.live-down { animation: liveDown .8s ease; }
+@keyframes liveUp { 0% { text-shadow: 0 0 10px rgba(14,203,129,.9); } 100% { text-shadow: none; } }
+@keyframes liveDown { 0% { text-shadow: 0 0 10px rgba(246,70,93,.9); } 100% { text-shadow: none; } }
