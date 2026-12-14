@@ -2,10 +2,12 @@
    Public feeds only. No secrets, no wallet URLs, no mock series. */
 (function (global) {
   const TFS = [
+    { id: "1m", label: "1m", ms: 60 * 1000, bn: "1s", bnLimit: 120, gt: "minute", gtAgg: 1, ya: { range: "1d", interval: "1m" }, hl: "1m" },
     { id: "1H", label: "1H", ms: 3600 * 1000, bn: "1m", bnLimit: 60, gt: "minute", gtAgg: 1, ya: { range: "1d", interval: "1m" }, hl: "1m" },
     { id: "1D", label: "1D", ms: 86400 * 1000, bn: "15m", bnLimit: 96, gt: "minute", gtAgg: 15, ya: { range: "1d", interval: "15m" }, hl: "15m" },
     { id: "1V", label: "1V", ms: 7 * 86400 * 1000, bn: "1h", bnLimit: 168, gt: "hour", gtAgg: 1, ya: { range: "7d", interval: "1h" }, hl: "1h" },
-    { id: "1M", label: "1M", ms: 30 * 86400 * 1000, bn: "4h", bnLimit: 180, gt: "hour", gtAgg: 4, ya: { range: "1mo", interval: "1h" }, hl: "4h" }
+    { id: "1M", label: "1M", ms: 30 * 86400 * 1000, bn: "4h", bnLimit: 180, gt: "hour", gtAgg: 4, ya: { range: "1mo", interval: "1h" }, hl: "4h" },
+    { id: "all", label: "Allt", ms: 3650 * 86400 * 1000, bn: "1d", bnLimit: 1000, gt: "day", gtAgg: 1, ya: { range: "max", interval: "1d" }, hl: "1d" }
   ];
 
   const BN_SPOT = {
@@ -114,9 +116,17 @@
   }
 
   async function fromGeckoTerminal(mint, tf) {
-    const url = "https://api.geckoterminal.com/api/v2/networks/solana/tokens/" +
-      encodeURIComponent(mint) + "/ohlcv/" + tf.gt +
-      "?aggregate=" + encodeURIComponent(tf.gtAgg) + "&limit=200&currency=usd";
+    // v15.13: the token ohlcv endpoint answers 401; use the token's main pool instead.
+    const pl = await getJSON("https://api.geckoterminal.com/api/v2/networks/solana/tokens/" + encodeURIComponent(mint) + "/pools?page=1", { headers: { Accept: "application/json" } });
+    const pools = (pl && pl.data) || [];
+    pools.sort((a, b) => (+(b.attributes && b.attributes.reserve_in_usd) || 0) - (+(a.attributes && a.attributes.reserve_in_usd) || 0));
+    const pool = pools[0] && pools[0].attributes && pools[0].attributes.address;
+    if (!pool) return null;
+    const side = pools[0].relationships && pools[0].relationships.base_token && pools[0].relationships.base_token.data;
+    const tok = side && side.id && side.id.indexOf(mint) < 0 ? "quote" : "base";
+    const url = "https://api.geckoterminal.com/api/v2/networks/solana/pools/" +
+      encodeURIComponent(pool) + "/ohlcv/" + tf.gt +
+      "?aggregate=" + encodeURIComponent(tf.gtAgg) + "&limit=200&currency=usd&token=" + tok;
     const data = await getJSON(url, { headers: { Accept: "application/json" } });
     const list = data && data.data && data.data.attributes && data.data.attributes.ohlcv_list;
     if (!Array.isArray(list) || list.length < 2) return null;
@@ -496,8 +506,11 @@
         <div class="coin-tf" data-role="coin-tf">
           ${TFS.map((t) => `<button type="button" class="tf-btn ${tf === t.id ? "on" : ""}" data-coin-tf="${t.id}">${t.label}</button>`).join("")}
         </div>
-        <div class="chart-wrap coin-chart ${noChart ? "is-empty" : ""}" style="height:260px;margin:8px 0 4px"><canvas id="price-chart"></canvas></div>
-        ${noChart ? `<div class="tiny" style="text-align:center;margin-bottom:10px">Ingen data för den här tidsperioden.</div>` : ""}
+        <div class="chart-wrap coin-chart live-chart-wrap" style="height:auto;margin:8px 0 4px">
+          <div class="live-chart-head"><span class="live-chart-dot"></span><span>Live</span><span class="live-chart-status" id="coin-chart-status"></span><span class="live-chart-legend"><i class="lg-buy"></i>Köp <i class="lg-sell"></i>Sälj <i class="lg-entry"></i>Entry</span></div>
+          <div class="live-chart" id="coin-live" style="height:280px"></div>
+        </div>
+        <div class="tiny" id="coin-chart-note" hidden></div>
 
         ${pos ? `<div class="card">
           <div class="card-h">Öppen position</div>
@@ -530,6 +543,10 @@
     },
 
     mount(state) {
+      if (window.DeskChartLive && document.getElementById("coin-live")) {
+        DeskChartLive.mountCoin(state.coin || {}, state.coinTf || "1D");
+        return;
+      }
       const canvas = document.getElementById("price-chart");
       if (!canvas || !global.DeskCharts || !DeskCharts.drawCoin) return;
       const c = state.coin || {};
@@ -572,7 +589,7 @@
       try {
         const tickerOnly = c.mint && !isMint(c.mint);
         const [chart, stats] = await Promise.all([
-          DeskMarket.ohlcv({ mint: isMint(c.mint) ? c.mint : "", symbol: c.symbol, id: c.mint, lane: c.lane, category: c.lane, venue: c.venue, chart: c.chart }, tf),
+          (window.DeskChartLive && window.LightweightCharts ? Promise.resolve(null) : DeskMarket.ohlcv({ mint: isMint(c.mint) ? c.mint : "", symbol: c.symbol, id: c.mint, lane: c.lane, category: c.lane, venue: c.venue, chart: c.chart }, tf)),
           (!tickerOnly && isMint(c.mint) && (c.lane || "").indexOf("meme") === 0) ? DeskMarket.tokenStats(c.mint).catch(() => null) : (isMint(c.mint) && c.lane !== "majors" ? DeskMarket.tokenStats(c.mint).catch(() => null) : null)
         ]);
         state.coinChart = chart;

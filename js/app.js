@@ -89,6 +89,7 @@
     error: null,
     desk: null,
     chartRange: "today",
+    liveRange: "1D",
     moversSide: "best",
     movers: null,
     chart: null,
@@ -221,6 +222,12 @@
   }
 
   const CHART_RANGES = [["today", "Idag"], ["7d", "7 d"], ["30d", "30 d"], ["month", "Denna månad"], ["year", "År"], ["start", "Sedan start"]];
+
+  const LIVE_RANGES = [["1m", "1m"], ["1H", "1H"], ["1D", "1D"], ["1V", "1V"], ["1M", "1M"], ["all", "Allt"]];
+  const LIVE_TO_SNAP = { "1m": "today", "1H": "today", "1D": "today", "1V": "7d", "1M": "month", all: "start" };
+  function liveRangeButtons() {
+    return LIVE_RANGES.map(([id, lab]) => `<button type="button" data-live-range="${id}" class="${state.liveRange === id ? "on" : ""}">${lab}</button>`).join("");
+  }
 
   function chartRangeButtons() {
     const avail = (state.chart && state.chart.ranges) || CHART_RANGES.map((x) => x[0]);
@@ -663,11 +670,14 @@
       ${potCard(d.meme_test_pot)}
       ${window.DeskPages && DeskPages.clockChip ? DeskPages.clockChip(state) : ""}
 
-      <div class="segments segments-scroll" data-role="chart-range">
-        ${chartRangeButtons()}
+      <div class="segments segments-scroll live-ranges" data-role="live-range">
+        ${liveRangeButtons()}
       </div>
       ${chartSummary(state.chart)}
-      <div class="chart-wrap"><canvas id="equity-chart"></canvas></div>
+      <div class="chart-wrap live-chart-wrap" id="equity-live-wrap">
+        <div class="live-chart-head"><span class="live-chart-dot"></span><span class="live-chart-status"></span><span class="live-chart-legend"><i class="lg-buy"></i>Köp <i class="lg-sell"></i>Sälj</span></div>
+        <div class="live-chart" id="equity-live"></div>
+      </div>
 
       ${lanePnlCard(lanes)}
 
@@ -1979,8 +1989,9 @@
   }
 
   function afterPaint() {
-    const eq = document.getElementById("equity-chart");
-    if (eq && state.chart && state.chart.points) DeskCharts.drawEquity(eq, state.chart.points);
+    if (document.getElementById("equity-live") && window.DeskChartLive) DeskChartLive.mountHome(state.liveRange || "1D");
+    else if (window.DeskChartLive) DeskChartLive.stopHome();
+    if (state.route.name !== "coin" && window.DeskChartLive) DeskChartLive.stopCoin();
     const feed = document.getElementById("chat-feed");
     if (feed && state.route.name === "live") feed.scrollTop = 0;
     if (state.route.name === "coin" && window.DeskCoin && DeskCoin.mount) DeskCoin.mount(state);
@@ -2682,6 +2693,23 @@
       const card = document.getElementById("movers-card");
       if (card) card.outerHTML = moversCard();
       else render({ keepScroll: true });
+      return;
+    }
+    const lr = e.target.closest("[data-live-range]");
+    if (lr) {
+      e.preventDefault();
+      if (lr.blur) lr.blur();
+      const id = lr.getAttribute("data-live-range") || "1D";
+      state.liveRange = id;
+      document.querySelectorAll("[data-live-range]").forEach((b) => b.classList.toggle("on", b.getAttribute("data-live-range") === id));
+      if (window.DeskChartLive) DeskChartLive.setHomeRange(id);
+      const snapR = LIVE_TO_SNAP[id] || "today";
+      Promise.all([DeskAPI.getChart(snapR), DeskAPI.getMovers ? DeskAPI.getMovers(snapR).catch(() => null) : null]).then(([c, mv]) => {
+        if (c) state.chart = c;
+        if (mv) state.movers = mv;
+        const sum = document.querySelector(".chart-summary");
+        if (sum) { const html = chartSummary(state.chart); if (html) sum.outerHTML = html; }
+      }).catch(() => {});
       return;
     }
     const range = e.target.closest("[data-range]");
