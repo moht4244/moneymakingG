@@ -128,10 +128,10 @@
     if (!w || (!w.best && !w.worst)) return `<div class="card fun-card"><div class="card-h">Veckans bästa och sämsta trade</div><div class="muted small">Inga stängda affärer den här veckan än.</div></div>`;
     const one = (x, lab) => {
       if (!x) return "";
-      const L = window.DeskAPI && DeskAPI.assetLink && DeskAPI.assetLink(x);
+      const ch = window.DeskAPI && DeskAPI.coinHref && (x.symbol || x.mint) ? DeskAPI.coinHref(x) : "";
       const inner = `<div class="row-body"><div class="row-title">${lab} ${h(x.symbol)}</div><div class="row-sub">${h((window.DeskAPI && DeskAPI.plainReason) ? DeskAPI.plainReason(x.reason || "") : (x.reason || ""))}</div></div>
         <div class="row-meta"><div class="chg ${cls(x.pnl_usd)} nums">${h(sUsd(x.pnl_usd))}</div><div class="tiny">${h(pct(x.pnl_pct))}</div></div>`;
-      if (L && L.url) return `<a class="row" href="${h(L.url)}" target="_blank" rel="noopener">${inner}</a>`;
+      if (ch) return `<a class="row" href="${h(ch)}" data-nav="${h(ch)}">${inner}</a>`;
       return `<div class="row">${inner}<div class="row-meta muted small">Ingen data än</div></div>`;
     };
     return `<div class="card fun-card"><div class="card-h">Veckans bästa och sämsta trade</div>${one(w.best, "🏆")}${one(w.worst, "📉")}</div>`;

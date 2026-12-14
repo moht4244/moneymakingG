@@ -47,11 +47,17 @@
   }
 
   /* Place each point on the x-axis by its timestamp so uneven gaps stay honest. */
-  function linePath(pts, x0, y0, x1, y1, key) {
+  function linePath(pts, x0, y0, x1, y1, key, dom) {
     const { lo, hi } = minmax(pts, key);
     const n = pts.length;
-    const t0 = tOf(pts[0], 0, n);
-    const t1 = tOf(pts[n - 1], n - 1, n);
+    let t0 = tOf(pts[0], 0, n);
+    let t1 = tOf(pts[n - 1], n - 1, n);
+    // A chosen window (e.g. 1D = last 24 h) sets the axis, so missing data at the edges
+    // leaves a gap instead of stretching the line across the whole chart.
+    if (dom && isFinite(+dom.t0) && isFinite(+dom.t1) && +dom.t1 > +dom.t0 && pts[0] && pts[0].t != null) {
+      t0 = Math.min(+dom.t0, t0);
+      t1 = Math.max(+dom.t1, t1);
+    }
     const span = Math.max(1, t1 - t0);
     const path = [];
     for (let i = 0; i < n; i++) {
@@ -130,9 +136,9 @@
     const out = [];
     for (let i = 0; i < n; i++) {
       const t = t0 + (span * i) / (n - 1);
-      out.push({ t, label: fmtTimeLabel(t, span) });
+      out.push({ t, f: i / (n - 1), label: fmtTimeLabel(t, span) });
     }
-    // de-dupe identical labels
+    // de-dupe identical labels but keep each label's real position (f = fraction of the axis)
     return out.filter((x, i, a) => i === 0 || x.label !== a[i - 1].label);
   }
 
@@ -157,9 +163,10 @@
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
     (xLabels || []).forEach((lab, i, a) => {
-      const x = padL + (innerW * i) / Math.max(1, a.length - 1);
-      if (i === 0) ctx.textAlign = "left";
-      else if (i === a.length - 1) ctx.textAlign = "right";
+      const f = lab && lab.f != null ? lab.f : i / Math.max(1, a.length - 1);
+      const x = padL + innerW * f;
+      if (f <= 0.001) ctx.textAlign = "left";
+      else if (f >= 0.999) ctx.textAlign = "right";
       else ctx.textAlign = "center";
       ctx.fillText(lab.label, x, h - padB + 4);
     });
@@ -269,7 +276,8 @@
       return;
     }
     const padL = 8, padR = 12, padT = 16, padB = 24;
-    const { path, lo, hi, t0, t1 } = linePath(points, padL, padT, w - padR, h - padB, key);
+    const dom = (opts.t0 != null && opts.t1 != null) ? { t0: opts.t0, t1: opts.t1 } : null;
+    const { path, lo, hi, t0, t1 } = linePath(points, padL, padT, w - padR, h - padB, key, dom);
     const first = points[0][key];
     const last = points[points.length - 1][key];
     const up = last >= first;

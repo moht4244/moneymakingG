@@ -1507,3 +1507,27 @@ a.market-pair:active { opacity: 0.8; }
 .live-down { animation: liveDown .8s ease; }
 @keyframes liveUp { 0% { text-shadow: 0 0 10px rgba(14,203,129,.9); } 100% { text-shadow: none; } }
 @keyframes liveDown { 0% { text-shadow: 0 0 10px rgba(246,70,93,.9); } 100% { text-shadow: none; } }
+
+/* v15.12 — tappable rows, plain junk chips, new pull-to-refresh */
+.tap-row, .lane-row { cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color 0.12s ease; }
+.tap-row:active, .lane-row:active { background-color: rgba(255,255,255,0.05); }
+.lane-row.on .row-title { color: var(--gold, #f0b90b); }
+.lane-row .chev { margin-left: 6px; opacity: 0.6; }
+.coin-chip.plain { background: var(--fill, rgba(120,120,128,0.2)); color: var(--secondary, #8e8e93); cursor: default; }
+.ptr-badge {
+  width: 34px; height: 34px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--grouped, #1c1c1e);
+  box-shadow: 0 2px 10px rgba(0,0,0,0.35);
+  transition: transform 0.08s linear, opacity 0.08s linear;
+}
+.ptr-ring { width: 26px; height: 26px; transform: rotate(-90deg); }
+.ptr-ring-bg { fill: none; stroke: rgba(120,120,128,0.28); stroke-width: 2.4; }
+.ptr-ring-fg { fill: none; stroke: var(--gold, #f0b90b); stroke-width: 2.4; stroke-linecap: round; transition: stroke-dashoffset 0.05s linear; }
+.ptr.armed .ptr-badge { box-shadow: 0 0 0 2px rgba(240,185,11,0.35), 0 2px 10px rgba(0,0,0,0.35); }
+.ptr-check { fill: none; stroke: #30d158; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transform: rotate(90deg); transform-origin: 14px 14px; }
+.ptr.done .ptr-check { opacity: 1; }
+.ptr.done .ptr-ring-fg { stroke: #30d158; }
+.ptr.spinning .ptr-ring { animation: ptr-spin 0.8s linear infinite; }
+.ptr.spinning .ptr-ring-fg { stroke-dasharray: 50 70 !important; stroke-dashoffset: 0 !important; }
+.ptr.error .ptr-ring-fg { stroke: var(--red, #ff453a); }

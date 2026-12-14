@@ -4,7 +4,7 @@
   const TFS = [
     { id: "1H", label: "1H", ms: 3600 * 1000, bn: "1m", bnLimit: 60, gt: "minute", gtAgg: 1, ya: { range: "1d", interval: "1m" }, hl: "1m" },
     { id: "1D", label: "1D", ms: 86400 * 1000, bn: "15m", bnLimit: 96, gt: "minute", gtAgg: 15, ya: { range: "1d", interval: "15m" }, hl: "15m" },
-    { id: "1V", label: "1V", ms: 7 * 86400 * 1000, bn: "1h", bnLimit: 168, gt: "hour", gtAgg: 1, ya: { range: "5d", interval: "1h" }, hl: "1h" },
+    { id: "1V", label: "1V", ms: 7 * 86400 * 1000, bn: "1h", bnLimit: 168, gt: "hour", gtAgg: 1, ya: { range: "7d", interval: "1h" }, hl: "1h" },
     { id: "1M", label: "1M", ms: 30 * 86400 * 1000, bn: "4h", bnLimit: 180, gt: "hour", gtAgg: 4, ya: { range: "1mo", interval: "1h" }, hl: "4h" }
   ];
 
@@ -83,11 +83,12 @@
   }
 
   function sliceTf(pts, tf) {
+    // Window is [now - range, now]. Never fall back to "the last 8 points" of some other window:
+    // if the chosen window has fewer than 2 points the chart says there is no data for it.
     if (!pts || !pts.length) return [];
-    const end = pts[pts.length - 1].t;
+    const end = Date.now();
     const start = end - tf.ms;
-    const cut = pts.filter((p) => p.t >= start);
-    return cut.length >= 2 ? cut : pts.slice(-Math.max(2, Math.min(pts.length, 8)));
+    return pts.filter((p) => p.t >= start && p.t <= end + 5 * 60000);
   }
 
   async function fromCoinGecko(symbol, tf) {
@@ -196,7 +197,8 @@
       if (pts) source = "desk";
     }
     if (pts && pts.length >= 2) pts = sliceTf(pts, tf);
-    const data = { points: pts && pts.length >= 2 ? pts : [], source, tf: tf.id };
+    const nowMs = Date.now();
+    const data = { points: pts && pts.length >= 2 ? pts : [], source, tf: tf.id, t0: nowMs - tf.ms, t1: nowMs };
     cache.set(key, { at: Date.now(), data });
     return data;
   }
@@ -467,7 +469,7 @@
       const livePx = (scrub && scrub.price != null) ? scrub.price : (c.price_usd != null ? c.price_usd : (pts.length ? pts[pts.length - 1].p : null));
       const chg = (scrub && scrub.price != null && pts.length)
         ? (pts[0].p ? 100 * (scrub.price / pts[0].p - 1) : null)
-        : (changeOf(pts) != null ? changeOf(pts) : (tf === "1H" ? c.change_1h : c.change_24h));
+        : changeOf(pts);
       const stats = Object.assign({}, c, state.coinStats || {});
       const pos = c.position;
       const links = coinLinks(c);
@@ -535,6 +537,7 @@
       const marks = c.markers && c.markers.length ? c.markers : markersFor(c, snap());
       DeskCharts.drawCoin(canvas, pts, {
         markers: marks,
+        t0: state.coinChart && state.coinChart.t0, t1: state.coinChart && state.coinChart.t1,
         onScrub: (info) => {
           state.coinScrub = info;
           const px = document.getElementById("coin-px");
@@ -586,7 +589,9 @@
           if (!c.name && stats.name) c.name = stats.name;
         }
       } catch (_) {
-        state.coinChart = { points: fromSnapSeries(c, tfOf(tf)) || c.chart || [], source: "desk", tf };
+        const fb = fromSnapSeries(c, tfOf(tf)) || [];
+        const nowMs = Date.now();
+        state.coinChart = { points: fb.length >= 2 ? fb : [], source: "desk", tf, t0: nowMs - tfOf(tf).ms, t1: nowMs };
       }
     }
   };
@@ -594,6 +599,13 @@
   function laneName(id) {
     return ({ memecoin: "Memecoins", meme_test: "Test-pott", majors: "Större coins", gold: "Guld",
       commodities: "Råvaror", stocks: "Aktier", assets: "Tillgångar", global: "Alla" })[id] || id || "—";
+  }
+
+  function dayHeadingSv(id) {
+    const m = String(id || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return String(id || "");
+    const months = ["jan", "feb", "mars", "apr", "maj", "juni", "juli", "aug", "sep", "okt", "nov", "dec"];
+    return Number(m[3]) + " " + (months[Number(m[2]) - 1] || m[2]);
   }
 
   const DeskPages = {
@@ -723,7 +735,7 @@
           ${cellHtml}
         </div>
         <div class="card" style="margin-top:12px">
-          ${pickedRow ? `<div class="card-h">${h(picked)}</div>
+          ${pickedRow ? `<div class="card-h">${h(dayHeadingSv(picked))}</div>
             <div class="row"><div class="row-body"><div class="row-title">Dagens resultat</div></div><div class="row-meta nums ${chgClass(pickedRow.pnl_usd)}">${h(fmtUsd(pickedRow.pnl_usd, { exact: true }))} · ${h(fmtPct(pickedRow.pnl_pct))}</div></div>
             <div class="row"><div class="row-body"><div class="row-title">Eget kapital</div></div><div class="row-meta nums">${h(fmtUsd(pickedRow.equity, { exact: true }))}</div></div>`
             : `<div class="state" style="padding:18px 16px"><p>${picked ? "Ingen data för den dagen." : "Tryck på en dag för att se resultatet."}</p></div>`}

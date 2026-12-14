@@ -152,7 +152,7 @@
     if (a === "ranking") return { name: "ranking" };
     if (a === "kalender" || a === "calendar") return { name: "kalender" };
     if (a === "live-krav" || a === "livekrav" || a === "step15") return { name: "livekrav" };
-    return { name: "home" };
+    return { name: "notfound", raw: hsh };
   }
 
   function go(hash) {
@@ -220,7 +220,7 @@
     return "flat";
   }
 
-  const CHART_RANGES = [["today", "Idag"], ["7d", "7 d"], ["30d", "30 d"], ["month", "Månad"], ["year", "År"], ["start", "Sedan start"]];
+  const CHART_RANGES = [["today", "Idag"], ["7d", "7 d"], ["30d", "30 d"], ["month", "Denna månad"], ["year", "År"], ["start", "Sedan start"]];
 
   function chartRangeButtons() {
     const avail = (state.chart && state.chart.ranges) || CHART_RANGES.map((x) => x[0]);
@@ -335,12 +335,14 @@
     const rows = keys.map(([id, lab]) => {
       const L = lanes[id] || {};
       const usdIn = L.usd;
-      return `<div class="row" data-live-lane="${id}">
+      const tap = ` data-lane="${id}" role="button" tabindex="0" title="Visa ${lab}"`;
+      return `<div class="row lane-row${state.laneFilter === id ? " on" : ""}" data-live-lane="${id}"${tap}>
         <div class="row-body">
           <div class="row-title">${h(lab)}</div>
           <div class="row-sub">${usdIn != null ? h(fmtUsd(usdIn, { exact: true })) + " i spel" : ""}</div>
         </div>
         <div class="row-meta">${pnlStack(L.pnl_pct, L.pnl_usd)}</div>
+        ${svg("chev")}
       </div>`;
     }).join("");
     return `<div class="card">
@@ -670,7 +672,7 @@
       ${lanePnlCard(lanes)}
 
       ${laneFilterRow()}
-      <div class="card">
+      <div class="card" data-positions-card>
         <div class="card-h">Öppna positioner <span class="tiny">${positions.length} st</span></div>
         ${positions.length ? positions.map((p) => assetRow(p, `
             ${tokenAvatar(p.symbol, p.mint, p.icon_url)}
@@ -699,7 +701,8 @@
       const symCell = href
         ? `<a href="${h(href)}" data-nav="${h(href)}">${h(c.symbol)}${c.held ? " 💼" : ""}</a>`
         : `${h(c.symbol)}${c.held ? " 💼" : ""}`;
-      return `<div class="mkt-row">
+      const rowTap = href ? ` data-nav="${h(href)}" role="link" tabindex="0"` : "";
+      return `<div class="mkt-row${href ? " tap-row" : ""}"${rowTap}>
         <div class="mkt-info">
           <div class="mkt-sym">${symCell}</div>
           <div class="mkt-sub nums">${h(lab)}</div>
@@ -827,7 +830,8 @@
         ${filteredMkt.length ? filteredMkt.map((item) => {
           const reqType = item.kind === "stocks" ? "stock" : item.kind === "commodities" ? "commodity" : "crypto";
           const href = coinHrefOf(item);
-          return `<div class="mkt-row">
+          const rowTap = href ? ` data-nav="${h(href)}" role="link" tabindex="0"` : "";
+          return `<div class="mkt-row${href ? " tap-row" : ""}"${rowTap}>
             <div class="mkt-info">
               <div class="mkt-sym">${href ? `<a href="${h(href)}" data-nav="${h(href)}">${h(item.symbol)}</a>` : h(item.symbol)} <span class="lane lane-assets">${h(item.category)}</span></div>
               <div class="mkt-sub">${h(item.name || item.venue)} · ${h(item.venue)}</div>
@@ -1007,7 +1011,8 @@
           ].filter(Boolean).join(" / ");
           const copyText = `Bevaka ${r.symbol} (${reqTypeLabel(r.asset_type)})${alertText ? " larm " + alertText : ""}${r.note ? ": " + r.note : ""}`;
           const href = coinHrefOf({ symbol: r.symbol, mint: r.mint || r.resolved_mint, venue: r.asset_type === "stock" ? "hyperliquid" : "solana" });
-          return `<div class="req-item">
+          const reqTap = href ? ` data-nav="${h(href)}" role="link" tabindex="0"` : "";
+          return `<div class="req-item${href ? " tap-row" : ""}"${reqTap}>
             <div class="req-top">
               <div>
                 <div class="req-sym">${href ? `<a href="${h(href)}" data-nav="${h(href)}">${h(r.symbol)}</a>` : h(r.symbol)} <span class="lane lane-assets">${h(reqTypeLabel(r.asset_type))}</span> <span class="req-status ${h(st)}">${h(reqStatusLabel(st))}</span></div>
@@ -1109,6 +1114,13 @@
     return true;
   }
 
+  function isJunkChip(it) {
+    // Whale finds are raw discoveries the bots have not checked. Show them as plain text, not as a link.
+    const k = String((it && it.kind) || "").toLowerCase();
+    const txt = String((it && (it.text || it.title)) || "");
+    return k === "whale" || /^\s*whale-fynd/i.test(txt);
+  }
+
   function liveKindTag(kind, fromBot) {
     if (kind === "owner_chat") return fromBot === "Du" ? "du" : "svarar";
     return ({
@@ -1129,7 +1141,9 @@
       <div class="bubble">
         <div class="who"><span class="who-name">${h(who)}</span>${tag ? `<span class="kind-tag">${h(tag)}</span>` : ""}<span class="when">${h(sthlmStamp(it.ts) || relTime(it.ts) || "")}</span></div>
         <div class="bubble-text">${h(it.text)}</div>
-        ${coinHrefOf(it) && (it.symbol || it.mint) ? `<a class="coin-chip" href="${h(coinHrefOf(it))}" data-nav="${h(coinHrefOf(it))}">${h(it.symbol || "Coin")}</a>` : ""}
+        ${coinHrefOf(it) && (it.symbol || it.mint) ? (isJunkChip(it)
+          ? `<span class="coin-chip plain" title="Bara ett fynd – inte kollad av botarna än">${h(it.symbol || "Coin")}</span>`
+          : `<a class="coin-chip" href="${h(coinHrefOf(it))}" data-nav="${h(coinHrefOf(it))}">${h(it.symbol || "Coin")}</a>`) : ""}
         ${it.pnl_usd != null && (it.kind === "sell" || it.kind === "stop") ? `<div class="chg ${chgClass(it.pnl_usd)} nums">${h(fmtUsd(it.pnl_usd, { exact: true }))}</div>` : ""}
       </div>
     </div>`;
@@ -1386,7 +1400,7 @@
       <div class="card">
         <div class="card-h">Beslut</div>
         ${dec.length ? dec.map((d) => `
-          ${(() => { const L = assetLinkOf(d); const tag = L && L.url ? "a" : "div"; const href = L && L.url ? ` href="${h(L.url)}" target="_blank" rel="noopener"` : ""; return `
+          ${(() => { const ch = (d.symbol || d.mint) ? coinHrefOf(d) : ""; const tag = ch ? "a" : "div"; const href = ch ? ` href="${h(ch)}" data-nav="${h(ch)}"` : ""; return `
           <${tag} class="decision"${href}>
             <div class="when">${h(sthlmStamp(d.ts) || relTime(d.ts))}${d.symbol ? " · " + h(d.symbol) : ""}</div>
             <div class="act">${h(d.action || "")}</div>
@@ -1672,17 +1686,24 @@
     requestAnimationFrame(apply);
   }
 
-  const PTR_THRESHOLD = 70;
-  const PTR_CAP = 110;
-  const PTR_HOLD = 60;
-  const PTR_RESIST = 0.5;
+  const PTR_THRESHOLD = 64;   // sheet offset (px) that arms the refresh
+  const PTR_CAP = 128;        // max sheet offset
+  const PTR_HOLD = 58;        // sheet offset while refreshing
+  const PTR_RESIST = 0.62;    // initial follow ratio (rubber band gets stiffer further down)
+  const PTR_RING = 2 * Math.PI * 11;
   const $ptr = document.createElement("div");
   $ptr.className = "ptr";
   $ptr.setAttribute("aria-live", "polite");
-  $ptr.innerHTML = '<div class="ptr-spin" aria-hidden="true"></div><div class="ptr-text"></div>';
-  const $ptrSpin = $ptr.querySelector(".ptr-spin");
+  $ptr.innerHTML = '<div class="ptr-badge"><svg class="ptr-ring" viewBox="0 0 28 28" aria-hidden="true">' +
+    '<circle class="ptr-ring-bg" cx="14" cy="14" r="11"></circle>' +
+    '<circle class="ptr-ring-fg ptr-spin" cx="14" cy="14" r="11"></circle>' +
+    '<path class="ptr-check" d="M8.5 14.5l3.6 3.6 7.4-7.6"></path></svg></div><div class="ptr-text"></div>';
+  const $ptrSpin = $ptr.querySelector(".ptr-ring-fg");
+  const $ptrBadge = $ptr.querySelector(".ptr-badge");
   const $ptrText = $ptr.querySelector(".ptr-text");
-  const ptr = { startY: 0, startX: 0, pulling: false, armed: false, dy: 0, offset: 0, busy: false, hideTimer: 0, moveBound: false };
+  $ptrSpin.style.strokeDasharray = String(PTR_RING);
+  $ptrSpin.style.strokeDashoffset = String(PTR_RING);
+  const ptr = { startY: 0, startX: 0, pulling: false, armed: false, dy: 0, offset: 0, busy: false, hideTimer: 0, moveBound: false, passed: false, raf: 0, pendingY: 0 };
 
   function ensurePtr() {
     if ($app && $ptr.parentNode !== $app) $app.appendChild($ptr);
@@ -1696,21 +1717,42 @@
     return true;
   }
   function ptrSheetNodes() {
+    // only the page content moves; the top bar stays put
     if (!$app) return [];
-    return Array.prototype.slice.call($app.querySelectorAll(":scope > .topbar, :scope > .screen"));
+    return Array.prototype.slice.call($app.querySelectorAll(":scope > .screen"));
   }
   function ptrOffset(pull) {
-    return Math.min(PTR_CAP, Math.max(0, pull) * PTR_RESIST);
+    // rubber band: follows the finger at first, then resists more and more towards PTR_CAP
+    const p = Math.max(0, pull);
+    const k = PTR_CAP / PTR_RESIST;
+    return PTR_CAP * (1 - Math.exp(-p / k));
+  }
+  function ptrHaptic(ms) {
+    // Android Chrome supports vibrate; iPhone Safari does not (no-op there)
+    if (navigator.vibrate) { try { navigator.vibrate(ms); } catch (_) {} }
+  }
+  function ptrSetProgress(offset) {
+    const p = Math.max(0, Math.min(1, offset / PTR_THRESHOLD));
+    $ptrSpin.style.strokeDashoffset = String(PTR_RING * (1 - p));
+    $ptrBadge.style.transform = "scale(" + (0.6 + 0.4 * p).toFixed(3) + ")";
+    $ptrBadge.style.opacity = String(Math.min(1, 0.25 + p));
+    $ptr.classList.toggle("armed", offset >= PTR_THRESHOLD);
+  }
+  function ptrApplyPending() {
+    ptr.raf = 0;
+    ptrSetSheet(ptr.pendingY, false);
   }
   function ptrSetSheet(y, animate) {
     const px = Math.max(0, y);
     ptr.offset = px;
-    const trans = animate ? "transform 250ms ease-out" : "none";
+    const trans = animate ? "transform 420ms cubic-bezier(.2,.9,.25,1.15)" : "none";
     ptrSheetNodes().forEach((n) => {
       n.style.willChange = "transform";
       n.style.transition = trans;
       n.style.transform = "translate3d(0," + px + "px,0)";
     });
+    $ptr.style.transition = animate ? "transform 420ms cubic-bezier(.2,.9,.25,1.15), opacity 0.2s ease" : "none";
+    $ptr.style.transform = "translate3d(0," + Math.min(px, PTR_HOLD + 10) + "px,0)";
   }
   function ptrClearSheet() {
     ptrSheetNodes().forEach((n) => {
@@ -1718,6 +1760,8 @@
       n.style.transition = "";
       n.style.transform = "";
     });
+    $ptr.style.transition = "";
+    $ptr.style.transform = "";
     ptr.offset = 0;
   }
   function ptrWaitSettle() {
@@ -1726,21 +1770,24 @@
       let done = false;
       const finish = () => { if (done) return; done = true; resolve(); };
       if (n) n.addEventListener("transitionend", finish, { once: true });
-      setTimeout(finish, 320);
+      setTimeout(finish, 460);
     });
   }
   function ptrShowHint(text, mode) {
     ensurePtr();
     $ptr.classList.add("show");
     $ptr.classList.toggle("error", mode === "error");
+    $ptr.classList.toggle("done", mode === "done");
     $ptr.classList.toggle("spinning", mode === "loading");
     $ptrText.textContent = text || "";
-    if (mode === "loading" || mode === "error") $ptrSpin.style.transform = "";
+    if (mode === "loading" || mode === "error" || mode === "done") $ptrSpin.style.strokeDashoffset = "0";
   }
   function ptrHideHint() {
     if (ptr.hideTimer) { clearTimeout(ptr.hideTimer); ptr.hideTimer = 0; }
-    $ptr.classList.remove("show", "error", "spinning");
-    $ptrSpin.style.transform = "";
+    $ptr.classList.remove("show", "error", "spinning", "done", "armed");
+    $ptrSpin.style.strokeDashoffset = String(PTR_RING);
+    $ptrBadge.style.transform = "";
+    $ptrBadge.style.opacity = "";
     $ptrText.textContent = "";
   }
   function ptrBindMove() {
@@ -1760,6 +1807,7 @@
     if (!atScrollTop()) { ptr.armed = false; ptrUnbindMove(); return; }
     ptr.armed = true;
     ptr.pulling = false;
+    ptr.passed = false;
     ptr.startY = e.touches[0].clientY;
     ptr.startX = e.touches[0].clientX;
     ptr.dy = 0;
@@ -1776,25 +1824,33 @@
       if (Math.abs(dx) > dy) { ptr.armed = false; ptrUnbindMove(); return; }
       if (!atScrollTop()) { ptr.armed = false; ptrUnbindMove(); return; }
       ptr.pulling = true;
+      ptrClearSheet();
     }
     if (ptr.pulling && dy > 0) {
       e.preventDefault();
       ptr.dy = dy;
       const offset = ptrOffset(dy);
-      ptrSetSheet(offset, false);
+      ptr.pendingY = offset;
+      if (!ptr.raf) ptr.raf = requestAnimationFrame(ptrApplyPending);
       ensurePtr();
       $ptr.classList.add("show");
-      $ptr.classList.remove("error", "spinning");
-      $ptrSpin.style.transform = "rotate(" + ((offset / PTR_CAP) * 360) + "deg)";
-      $ptrText.textContent = offset >= PTR_THRESHOLD ? "Släpp för att uppdatera" : "";
+      $ptr.classList.remove("error", "spinning", "done");
+      ptrSetProgress(offset);
+      const ready = offset >= PTR_THRESHOLD;
+      if (ready && !ptr.passed) { ptr.passed = true; ptrHaptic(12); }
+      else if (!ready && ptr.passed) { ptr.passed = false; }
+      $ptrText.textContent = ready ? "Släpp för att uppdatera" : (offset > 14 ? "Dra ner för att uppdatera" : "");
     } else if (ptr.pulling && dy <= 0) {
       ptr.dy = 0;
+      ptr.pendingY = 0;
+      if (ptr.raf) { cancelAnimationFrame(ptr.raf); ptr.raf = 0; }
       ptrSetSheet(0, false);
       $ptrText.textContent = "";
     }
   }
   function ptrOnEnd() {
     ptrUnbindMove();
+    if (ptr.raf) { cancelAnimationFrame(ptr.raf); ptr.raf = 0; }
     if (!ptr.pulling) {
       ptr.armed = false;
       ptr.dy = 0;
@@ -1818,7 +1874,8 @@
     if (!(DeskAPI.isUnlocked && DeskAPI.isUnlocked())) return;
     ptr.busy = true;
     ptrSetSheet(PTR_HOLD, true);
-    ptrShowHint("Uppdaterar...", "loading");
+    ptrShowHint("Uppdaterar…", "loading");
+    const t0 = Date.now();
     try {
       if (typeof DeskAPI.refreshSnap === "function") await DeskAPI.refreshSnap();
       else if (typeof DeskAPI.loadSnap === "function") await DeskAPI.loadSnap();
@@ -1841,7 +1898,12 @@
       await loadFun();
       render({ keepScroll: true });
       ptrSetSheet(PTR_HOLD, false);
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const waited = Date.now() - t0;
+      if (waited < 450) await new Promise((r) => setTimeout(r, 450 - waited));
+      ptrShowHint("", "done");
+      ptrHaptic([8, 30, 14]);
+      toast("✓ Uppdaterad");
+      await new Promise((r) => { ptr.hideTimer = setTimeout(r, 650); });
       await ptrSnapBack();
     } catch (e) {
       const code = e && (e.code || e.name);
@@ -1858,6 +1920,19 @@
     } finally {
       ptr.busy = false;
     }
+  }
+
+  function renderNotFound(route) {
+    const raw = String((route && route.raw) || "").slice(0, 60);
+    return `${topbar({ title: "Sidan finns inte", back: "#/home", backLabel: "Hem", right: pillPaperOrLive(state.desk && state.desk.mode) })}
+      <div class="screen"><div class="page">
+        <div class="state notfound">
+          <div class="ico">🧭</div>
+          <h3>Sidan finns inte</h3>
+          <p>Adressen <span class="nums">#${h(raw)}</span> leder ingenstans i appen.</p>
+          <button class="btn btn-primary" data-nav="#/home" style="margin-top:20px">Till Hem</button>
+        </div>
+      </div></div>`;
   }
 
   function render(opts) {
@@ -1883,6 +1958,7 @@
     else if (route.name === "kalender") { bindUI(); body = window.DeskPages ? DeskPages.renderCalendar(state) : renderAccount(); }
     else if (route.name === "livekrav") { bindUI(); body = window.DeskPages ? DeskPages.renderLiveKrav(state) : renderAccount(); }
     else if (route.name === "account") body = renderAccount();
+    else if (route.name === "notfound") body = renderNotFound(route);
     else body = renderHome();
 
     if (document.activeElement && document.activeElement !== document.body && typeof document.activeElement.blur === "function") {
@@ -1940,11 +2016,78 @@
     }
   }
 
+  // Topplista periods in Stockholm time: Idag = since 00:00 today, Vecka = since Monday 00:00.
+  function sthlmParts(ms) {
+    const f = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+    const o = {};
+    for (const p of f.formatToParts(new Date(ms))) o[p.type] = p.value;
+    return { y: +o.year, m: +o.month, d: +o.day, hh: (+o.hour) % 24, mm: +o.minute, ss: +o.second };
+  }
+  function sthlmMidnightUtc(y, m, d) {
+    // find the UTC instant of Stockholm local midnight for that date
+    let guess = Date.UTC(y, m - 1, d, 0, 0, 0);
+    for (let i = 0; i < 3; i++) {
+      const p = sthlmParts(guess);
+      const local = Date.UTC(p.y, p.m - 1, p.d, p.hh, p.mm, p.ss);
+      const diff = local - Date.UTC(y, m - 1, d);
+      if (!diff) break;
+      guess -= diff;
+    }
+    return guess;
+  }
+  function periodStartMs(period) {
+    const now = Date.now();
+    if (period === "allt") return null;
+    const p = sthlmParts(now);
+    const midnight = sthlmMidnightUtc(p.y, p.m, p.d);
+    if (period === "idag") return midnight;
+    // weekday of the Stockholm date: Monday = 0
+    const wd = (new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay() + 6) % 7;
+    const monday = new Date(Date.UTC(p.y, p.m - 1, p.d - wd));
+    return sthlmMidnightUtc(monday.getUTCFullYear(), monday.getUTCMonth() + 1, monday.getUTCDate());
+  }
+  function leaderboardFromTrades(period) {
+    const snap = DeskAPI._snap ? DeskAPI._snap() : null;
+    const trades = snap && Array.isArray(snap.trades) ? snap.trades : null;
+    if (!trades) return null;
+    const since = periodStartMs(period);
+    const agg = {};
+    for (const t of trades) {
+      if (!t || t.closed_at == null) continue;
+      const ts = +t.closed_at;
+      if (since != null && ts < since) continue;
+      const pnl = Number(t.pnl_usd || 0);
+      const a = t.entry_bot || "executor", b = t.exit_bot || "executor";
+      for (const bot of new Set([a, b])) {
+        const share = a !== b ? pnl / 2 : pnl;
+        const g = agg[bot] || (agg[bot] = { pnl: 0, trades: 0, wins: 0 });
+        g.pnl += share; g.trades += 1; if (pnl > 0) g.wins += 1;
+      }
+    }
+    const start = 100;
+    const meta = (b) => botMeta(b);
+    const out = Object.keys(agg).map((b) => {
+      const g = agg[b], mt = meta(b) || {};
+      return { bot: b, label: mt.label || b, emoji: mt.emoji || "🤖", pnl_usd: Math.round(g.pnl * 100) / 100,
+        pnl_pct: Math.round(100 * g.pnl / start * 100) / 100, trades: g.trades, win_rate: g.trades ? Math.round(100 * g.wins / g.trades) : 0 };
+    });
+    out.sort((x, y) => y.pnl_usd - x.pnl_usd);
+    out.forEach((x, i) => { x.medal = ["🥇", "🥈", "🥉"][i] || ""; });
+    return out;
+  }
+  function applyLeaderboardPeriod() {
+    if (!state.fun) return;
+    const period = state.lbPeriod || "vecka";
+    const rows = leaderboardFromTrades(period);
+    if (rows) state.fun = Object.assign({}, state.fun, { leaderboard: rows, period });
+  }
+
   async function loadFun() {
     if (!window.DeskFun || !DeskAPI.getFun) return;
     try {
       const [f, tk] = await Promise.all([DeskAPI.getFun(state.lbPeriod || "vecka"), DeskAPI.getTicker()]);
       state.fun = f; state.ticker = tk;
+      applyLeaderboardPeriod();
       try { state.lanes = await DeskAPI.getLanes(); } catch (_) {}
       DeskFun.checkWins(f.wins); DeskFun.checkBadges(f.badges);
     } catch (_) {}
@@ -2362,9 +2505,14 @@
     if (rawHref && (rawHref.getAttribute("href") === "#" || rawHref.getAttribute("href") === "")) e.preventDefault();
     const nav = e.target.closest("[data-nav]");
     if (nav) {
+      const ctl = e.target.closest("button, input, select, textarea, label, a[target=_blank]");
+      if (ctl && ctl !== nav && nav.contains(ctl) && !ctl.hasAttribute("data-nav")) {
+        // a button inside a tappable row (e.g. +Koll, Ta bort) handles its own click below
+      } else {
       e.preventDefault();
       go(nav.getAttribute("data-nav"));
       return;
+      }
     }
     const moodBtn = e.target.closest("[data-mood-lane]");
     if (moodBtn) {
@@ -2573,8 +2721,14 @@
     if (laneBtn) {
       e.preventDefault();
       if (laneBtn.blur) laneBtn.blur();
-      state.laneFilter = laneBtn.getAttribute("data-lane");
+      const laneId = laneBtn.getAttribute("data-lane");
+      // tapping the same Spår row again shows all lanes
+      state.laneFilter = (laneBtn.classList.contains("lane-row") && state.laneFilter === laneId) ? "all" : laneId;
       render({ keepScroll: true });
+      if (laneBtn.classList.contains("lane-row")) {
+        const card = document.querySelector("[data-positions-card]");
+        if (card && card.scrollIntoView) card.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
       return;
     }
     const action = e.target.closest("[data-action]");
