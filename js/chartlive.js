@@ -41,10 +41,10 @@
   let gtChain = Promise.resolve();
   function gtJSON(url) {
     const run = async () => {
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < 2; i++) {
         const j = await getJSON(url);
-        if (j) { await new Promise((r) => setTimeout(r, 250)); return j; }
-        await new Promise((r) => setTimeout(r, 1200 * (i + 1)));
+        if (j) { await new Promise((r) => setTimeout(r, 200)); return j; }
+        await new Promise((r) => setTimeout(r, 900));
       }
       return null;
     };
@@ -205,7 +205,7 @@
     const hit = poolCache.get(mint);
     if (hit && Date.now() - hit.at < 10 * M) return hit.pool;
     let j = await gtJSON(GT + "/tokens/" + encodeURIComponent(mint) + "/pools?page=1");
-    if (!j) { await new Promise((r) => setTimeout(r, 1500)); j = await gtJSON(GT + "/tokens/" + encodeURIComponent(mint) + "/pools?page=1"); }
+    if (false) { await new Promise((r) => setTimeout(r, 1500)); j = await gtJSON(GT + "/tokens/" + encodeURIComponent(mint) + "/pools?page=1"); }
     const ps = (j && j.data) || [];
     let best = null, bl = -1;
     for (const p of ps) {
@@ -224,7 +224,7 @@
     if (!pool) return null;
     const [tf, agg, limit] = GT_TF[rangeId] || GT_TF["1D"];
     let j = await gtJSON(GT + "/pools/" + encodeURIComponent(pool) + "/ohlcv/" + tf + "?aggregate=" + agg + "&limit=" + limit + "&currency=usd&token=" + (tokenSide || "base"));
-    if (!j) { await new Promise((r) => setTimeout(r, 1500)); j = await gtJSON(GT + "/pools/" + encodeURIComponent(pool) + "/ohlcv/" + tf + "?aggregate=" + agg + "&limit=" + limit + "&currency=usd&token=" + (tokenSide || "base")); }
+    if (false) { await new Promise((r) => setTimeout(r, 1500)); j = await gtJSON(GT + "/pools/" + encodeURIComponent(pool) + "/ohlcv/" + tf + "?aggregate=" + agg + "&limit=" + limit + "&currency=usd&token=" + (tokenSide || "base")); }
     const list = j && j.data && j.data.attributes && j.data.attributes.ohlcv_list;
     if (!Array.isArray(list) || !list.length) return null;
     return { pool, pts: list.map((r) => ({ t: (+r[0]) * 1000, v: +r[4] })).filter((p) => isFinite(p.v) && p.v > 0 && p.t).sort((a, b) => a.t - b.t) };
@@ -512,6 +512,11 @@
   function coinInfo() {
     return coin;
   }
+  function deskSeries(mint, sym) {
+    const ser = snap().series || {};
+    const arr = (mint && ser[mint]) || ser[sym] || [];
+    return arr.map((x) => ({ t: +x.t, v: +x.p })).filter((x) => isFinite(x.v) && x.v > 0 && x.t).sort((a, b) => a.t - b.t);
+  }
   async function loadCoinHistory(mint, sym, rangeId, seq) {
     let pts = null, source = "";
     const pair = BN_SPOT[sym] || null;
@@ -530,9 +535,7 @@
     if (seq !== coin.seq) return null;
     // fallback: the desk's own price log in the snapshot (about every 5 min while held)
     if (!pts || pts.length < 2) {
-      const ser = snap().series || {};
-      const arr = (mint && ser[mint]) || ser[sym] || [];
-      const sp = arr.map((x) => ({ t: +x.t, v: +x.p })).filter((x) => isFinite(x.v) && x.v > 0 && x.t).sort((a, b) => a.t - b.t);
+      const sp = deskSeries(mint, sym);
       if (sp.length >= 2) { pts = sp; source = "desk"; }
     }
     return { pts: pts || [], source, pair };
@@ -550,6 +553,7 @@
     if (coin.chart) { try { coin.chart.chart.remove(); } catch (_) {} }
     host.innerHTML = "";
     coin.host = host;
+    coin.drawn = false;
     coin.key = key;
     coin.range = range;
     coin.mint = mint;
@@ -559,8 +563,29 @@
     if (!coin.chart) return;
     const seq = ++coin.seq;
     setStatus(host, "Hämtar graf…");
-    const res = await loadCoinHistory(mint, sym, range, seq);
+    let earlyTimer = 0;
+    const loadP = loadCoinHistory(mint, sym, range, seq);
+    // if the price source is slow, show the desk's own price log meanwhile
+    earlyTimer = setTimeout(() => {
+      if (seq !== coin.seq || !coin.chart || coin.drawn) return;
+      const sp = deskSeries(mint, sym);
+      if (sp.length < 2) return;
+      let pts0 = windowSlice(sp, range);
+      const rr = rangeOf(range);
+      if (pts0.length < 2 && rr.ms) pts0 = sp.slice(-60);
+      if (setData(coin.chart, pts0)) {
+        coin.pts = pts0;
+        fitWindow(coin.chart, range);
+        applyMarkers(coin.chart, coinTrades(mint, sym), false);
+        setEntryLines(coin.chart, openPositionsFor(mint, sym));
+        bindMarkerTip(coin.chart);
+        setStatus(host, "Visar deskens egna priser…");
+      }
+    }, 2500);
+    const res = await loadP;
+    clearTimeout(earlyTimer);
     if (!res || seq !== coin.seq || !coin.chart) return;
+    coin.drawn = true;
     let all = res.pts;
     let pts = windowSlice(all, range);
     coin.stale = false;
