@@ -1,5 +1,5 @@
 /* Moneymaking G service worker — network-first for the shell (index + JS), cache-first for assets */
-const CACHE = "moneymaking-g-v15.13";
+const CACHE = "moneymaking-g-v15.13.1";
 const PRECACHE = [
   "./css/app.css",
   "./sounds/kaching.wav",
@@ -18,11 +18,11 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+    caches.keys().then((keys) => Promise.all(keys.filter(k => k.startsWith("moneymaking-g-") && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)))
       .then(() => self.clients.claim())
       .then(() => self.clients.matchAll({ type: "window", includeUncontrolled: true }))
-      .then((clients) => Promise.all(clients.map((c) => { try { return c.navigate(c.url); } catch (_) { return null; } })))
+      .then((clients) => Promise.all(clients.filter(c => c.url.startsWith(self.registration.scope)).map((c) => { try { return c.navigate(c.url); } catch (_) { return null; } })))
   );
 });
 

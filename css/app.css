@@ -1560,3 +1560,13 @@ a.market-pair:active { opacity: 0.8; }
 .live-ranges button { transition: background-color .18s ease, color .18s ease, transform .12s ease; }
 .live-ranges button:active { transform: scale(.94); }
 @media (prefers-reduced-motion: reduce) { .live-chart-dot, .flash-up, .flash-down, .page, #view > * { animation: none; } }
+
+.freshness.stale {
+  color: #713e08;
+  background: #fff1d2;
+  border: 1px solid #e6b869;
+  padding: 8px 10px;
+  line-height: 1.4;
+  border-radius: 12px;
+  font-weight: 600;
+}
