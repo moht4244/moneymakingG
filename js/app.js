@@ -417,7 +417,7 @@
       ["account", "Mer", "account"]
     ];
     return `<nav class="tabbar">${tabs.map(([id, label, icon]) => `
-      <a class="tab ${active === id ? "on" : ""}" href="#/${id}" data-nav="#/${id}">
+      <a class="tab ${active === id ? "on" : ""}" href="#/${id}" data-nav="#/${id}"${active === id ? ' aria-current="page"' : ""}>
         ${svg(icon)}<span>${label}</span>
       </a>`).join("")}</nav>`;
   }
@@ -655,8 +655,8 @@
       left: pillPaperOrLive(d.mode),
       right: `<span class="pill pill-muted"><span class="pill-dot pulse"></span>${h(d.schedule || "24/7")}</span>`
     })}
-    <div class="screen"><div class="page">
-      ${window.DeskFun ? DeskFun.ticker(state.ticker && state.ticker.items) : ""}
+    <div class="screen"><div class="page desk-home">
+      <header class="desk-intro"><h2>Portfölj</h2><p>Värde, resultat och öppna positioner.</p></header>
 
       <div class="hero-card">
         ${heroPnlBlock(d)}
@@ -667,9 +667,6 @@
           <div class="p-stat"><div class="k">Reserv</div><div class="v nums">${h(resPct)}%</div></div>
         </div>
       </div>
-      ${potCard(d.meme_test_pot)}
-      ${window.DeskPages && DeskPages.clockChip ? DeskPages.clockChip(state) : ""}
-
       <div class="segments segments-scroll live-ranges" data-role="live-range">
         ${liveRangeButtons()}
       </div>
@@ -680,6 +677,10 @@
       </div>
 
       ${lanePnlCard(lanes)}
+
+      ${potCard(d.meme_test_pot)}
+      ${window.DeskPages && DeskPages.clockChip ? DeskPages.clockChip(state) : ""}
+      ${window.DeskFun ? DeskFun.ticker(state.ticker && state.ticker.items) : ""}
 
       ${laneFilterRow()}
       <div class="card" data-positions-card>
