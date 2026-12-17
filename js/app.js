@@ -58,7 +58,7 @@
   const BOT_GROUPS = [
     { title: "Kärnan", names: ["scanner", "analyst", "brain", "executor", "risk", "meme_test"] },
     { title: "Marknaden", names: ["regime", "majors", "assets", "research", "whale", "sentiment", "newsfeed", "social"] },
-    { title: "Skydd & portfölj", names: ["rug_guard", "portfolio", "reviewer", "shadow", "telegram"] }
+    { title: "Skydd & portfölj", names: ["rug_guard", "skeptic", "portfolio", "reviewer", "shadow", "telegram"] }
   ];
   const MAJORS = new Set(["SOL", "JUP", "JTO", "BONK", "WIF", "PYTH", "RAY"]);
   const LANE_LABELS = { memecoins: "Memecoins", majors: "Större coins", gold: "Guld", commodities: "Råvaror", stocks: "Aktier", assets: "Tillgångar", meme_test: "Test-pott" };
@@ -1387,12 +1387,12 @@
     const byName = Object.fromEntries(list.map((b) => [b.name, b]));
     return `${topbar({ title: "Botar", back: "#/account", backLabel: "Mer", right: pillPaperOrLive(state.desk && state.desk.mode) })}
     <div class="screen"><div class="page">
-      <p class="muted" style="font-size:14px;margin:2px 0 8px">Alla botar jobbar ihop dygnet runt. Tryck på en bot för att se dess beslut.</p>
+      <p class="muted" style="font-size:14px;margin:2px 0 8px">Tryck på en bot för att se dess beslut. Tiden visar när boten senast rapporterade.</p>
       ${BOT_GROUPS.map((g) => `
       <div class="card-h group-h">${h(g.title)}</div>
       <div class="card bots-list">
         ${g.names.map((name) => {
-          const b = byName[name] || { name, label: botMeta(name).label, status: "idle", last: "" };
+          const b = byName[name] || { name, label: botMeta(name).label, status: "okänd", last: "Status saknas i senaste uppdateringen" };
           const color = BOT_COLORS[name] || "var(--label)";
           return `<a class="row" href="#/bots/${name}" data-nav="#/bots/${name}">
             <span class="bot-dot" style="background:${color}"></span>
