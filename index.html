@@ -9,15 +9,15 @@
   <meta name="apple-mobile-web-app-title" content="Moneymaking G">
   <meta name="theme-color" content="#0B0E11">
   <meta name="format-detection" content="telephone=no">
-  <meta name="mmg-build" content="v15.13-20261214">
+  <meta name="mmg-build" content="v15.13.1-20261217">
   <meta name="description" content="Moneymaking G — dina trading-botar – status för PAPER och LIVE.">
   <title>Moneymaking G</title>
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-  <link rel="stylesheet" href="css/app.css?v=15.13">
+  <link rel="stylesheet" href="css/app.css?v=15.13.1">
   <script>
-    window.MMG_BUILD = "v15.13-20261214";
+    window.MMG_BUILD = "v15.13.1-20261217";
     (function () {
       var BUILD = window.MMG_BUILD;
       function upgrade(id) {
@@ -26,12 +26,12 @@
         try { sessionStorage.setItem("mmg-upgrading", id); } catch (e) {}
         var done = Promise.resolve();
         try {
-          if (window.caches) done = caches.keys().then(function (keys) { return Promise.all(keys.map(function (k) { return caches.delete(k); })); });
+          if (window.caches) done = caches.keys().then(function (keys) { return Promise.all(keys.filter(k => k.startsWith("moneymaking-g-")).map(function (k) { return caches.delete(k); })); });
         } catch (e) {}
         Promise.resolve(done).then(function () {
           if (!navigator.serviceWorker) return;
           return navigator.serviceWorker.getRegistrations().then(function (rs) {
-            return Promise.all(rs.map(function (r) { return r.unregister(); }));
+            return Promise.all(rs.filter(r => r.scope === new URL("./", location.href).href).map(function (r) { return r.unregister(); }));
           });
         }).then(function () {
           var u = new URL(location.href);
@@ -52,13 +52,13 @@
 </head>
 <body>
   <div id="app"></div>
-  <script src="js/vendor/lightweight-charts.standalone.production.js?v=15.13"></script>
-  <script src="js/charts.js?v=15.13"></script>
-  <script src="js/chartlive.js?v=15.13"></script>
-  <script src="js/api.js?v=15.13"></script>
-  <script src="js/fun.js?v=15.13"></script>
-  <script src="js/pages.js?v=15.13"></script>
-  <script src="js/live.js?v=15.13"></script>
-  <script src="js/app.js?v=15.13"></script>
+  <script src="js/vendor/lightweight-charts.standalone.production.js?v=15.13.1"></script>
+  <script src="js/charts.js?v=15.13.1"></script>
+  <script src="js/chartlive.js?v=15.13.1"></script>
+  <script src="js/api.js?v=15.13.1"></script>
+  <script src="js/fun.js?v=15.13.1"></script>
+  <script src="js/pages.js?v=15.13.1"></script>
+  <script src="js/live.js?v=15.13.1"></script>
+  <script src="js/app.js?v=15.13.1"></script>
 </body>
 </html>

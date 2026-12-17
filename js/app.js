@@ -492,12 +492,29 @@
     } catch (_) {
       hhmm = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
     }
-    const ageMin = (Date.now() - d.getTime()) / 60000;
-    const stale = ageMin > 5;
-    return `<div class="freshness ${stale ? "stale" : ""}">
-      <span>Senast uppdaterad kl ${h(hhmm)}</span>
-      ${stale ? `<span class="stale-note"> · gammal data — dra ner för att uppdatera</span>` : ""}
+    const stamp = d.getTime();
+    if (!Number.isFinite(stamp)) return "";
+    const status = snapshotStatus(stamp);
+    return `<div class="freshness ${status.warn ? "stale" : ""}" data-snapshot-ms="${stamp}" role="status">
+      <span>Botdata kl ${h(hhmm)}</span> · <span class="snapshot-age">${status.text}</span>
     </div>`;
+  }
+
+  function snapshotStatus(stamp) {
+    const minutes = (Date.now() - stamp) / 60000;
+    if (minutes < -5) return { warn: true, text: "Kontrollera klockan, tiden ligger i framtiden" };
+    const age = minutes < 1 ? "nyss" : minutes < 60 ? Math.floor(minutes) + " min sedan"
+      : minutes < 1440 ? Math.floor(minutes / 60) + " tim sedan" : Math.floor(minutes / 1440) + " dygn sedan";
+    return { warn: minutes > 5, text: age + (minutes > 5 ? " · Dra ner för att uppdatera" : "") };
+  }
+
+  function updateSnapshotAge() {
+    const box = $app.querySelector("[data-snapshot-ms]");
+    if (!box || document.hidden) return;
+    const status = snapshotStatus(Number(box.dataset.snapshotMs));
+    box.classList.toggle("stale", status.warn);
+    const label = box.querySelector(".snapshot-age");
+    if (label.textContent !== status.text) label.textContent = status.text;
   }
 
   function topbar(opts) {
@@ -1975,8 +1992,8 @@
       try { document.activeElement.blur(); } catch (_) {}
     }
     $app.className = "";
-    if (body && body.indexOf('<div class="page">') >= 0) {
-      body = body.replace('<div class="page">', '<div class="page">' + freshnessBlock());
+    if (body && !needsAuth) {
+      body = body.replace(/<div class="page(?: [^"]*)?">/, tag => tag + freshnessBlock());
     }
     $app.innerHTML = `${body}${needsAuth ? "" : tabbar(tabFor(route))}${lightbox()}<div class="toast ${state.toast ? "show" : ""}" id="toast">${h(state.toast)}</div>`;
     ensurePtr();
@@ -2813,6 +2830,8 @@
   DeskAPI.captureTokenFromUrl();
   state.route = parseRoute();
   const boot = () => {
+    setInterval(updateSnapshotAge, 15000);
+    document.addEventListener("visibilitychange", updateSnapshotAge);
     render();
     loadRoute();
     DeskAPI.openStream({
