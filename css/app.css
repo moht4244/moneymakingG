@@ -1560,3 +1560,91 @@ a.market-pair:active { opacity: 0.8; }
 .live-ranges button { transition: background-color .18s ease, color .18s ease, transform .12s ease; }
 .live-ranges button:active { transform: scale(.94); }
 @media (prefers-reduced-motion: reduce) { .live-chart-dot, .flash-up, .flash-down, .page, #view > * { animation: none; } }
+
+/* Moneymaking G / desktop and mobile dashboard skin.
+   Include after css/app.css. No data, orders, login, or service-worker behavior. */
+:root {
+  --bg: #0c1016;
+  --elevated: #141b25;
+  --grouped: #18212d;
+  --fill: #283747;
+  --fill-soft: #1d2734;
+  --sep: #283543;
+  --label: #f0f3f8;
+  --secondary: #a9b5c5;
+  --tertiary: #8e9db0;
+  --gold: #e3ba69;
+  --gold-dim: #302719;
+  --green: #63e3b2;
+  --green-dim: #16352f;
+  --red: #ff8397;
+  --red-dim: #3a202e;
+  --blue: #a4c7ff;
+  --paper: #ffce83;
+  --orange-dim: #342819;
+  --tabbar-h: 62px;
+  --radius: 14px;
+  --radius-lg: 20px;
+}
+#app { max-width: 760px; height: 100dvh; }
+.screen { scrollbar-color: #3d4c60 transparent; }
+.page { padding-inline: clamp(14px, 4vw, 26px); }
+.topbar {
+  min-height: calc(60px + var(--safe-top));
+  padding: calc(7px + var(--safe-top)) clamp(15px,4vw,26px) 7px;
+  background: rgba(12,16,22,.95);
+  border-bottom-color: var(--sep);
+  column-gap: 6px;
+}
+.topbar h1 { font-size: clamp(.88rem, 3.8vw, 1.08rem); min-width: 0; letter-spacing: -.025em; }
+.topbar .left, .topbar .right { width: auto; flex: 0 0 60px; min-width: 0; }
+.mmg-brand { gap: 7px; }
+.mmg-mark {
+  width: 25px; height: 25px; border-radius: 8px; font-size: .88rem;
+  background: linear-gradient(145deg,#fff1bc,#cf9b46); color: #1b150d;
+}
+.pill-paper { background: #302719; border: 1px solid #644923; color: var(--paper); }
+.pill-muted { background: #202a38; color: #d7e1ef; }
+.hero-card {
+  position: relative; overflow: hidden;
+  border: 1px solid #354354; border-radius: var(--radius-lg);
+  margin: 12px 0 16px; padding: clamp(17px, 4vw, 24px);
+  background: radial-gradient(ellipse at 93% -35%, #484033 0%, transparent 66%), linear-gradient(135deg,#162833,#141d2a 52%,#171c27);
+  box-shadow: 0 12px 26px #0003;
+}
+.hero-kicker { font-size: .875rem; color: #c1ccda; margin-bottom: 8px; }
+.hero-equity { font-size: clamp(1.95rem, 10.1vw, 3.2rem); letter-spacing: -.065em; font-weight: 720; overflow-wrap: anywhere; }
+.hero-pnl, .hero-today { margin-top: 10px; }
+.hero-pnl-usd, .hero-today { font-size: .85rem; }
+.portfolio-strip { gap: 10px; margin-top: 16px; padding-top: 14px; border-color: #405064; }
+.p-stat .k { font-size: .75rem; letter-spacing: .06em; }
+.p-stat .v { font-size: clamp(.8rem,3.8vw,1.04rem); overflow-wrap: anywhere; }
+.card, .chart-wrap { background: var(--elevated); border: 1px solid var(--sep); border-radius: var(--radius-lg); }
+.card-h { font-size: 1rem; letter-spacing: -.02em; }
+.row-title { font-weight: 650; }
+.row-sub, .muted, .snapshot-age { color: var(--secondary); }
+.segments { border: 1px solid var(--sep); }
+.segments button, .back-btn { min-height: 44px; }
+.tabbar {
+  background: rgba(15,21,30,.97);
+  border-top: 1px solid #344051;
+  padding-inline: max(8px,env(safe-area-inset-left));
+}
+.tab { min-height: var(--tabbar-h); color: #aebccd; border-radius: 12px; }
+.tab.on { color: #efc87d; }
+.tab.on svg { filter: drop-shadow(0 1px 5px #f0b85740); }
+.tab span { font-size: .75rem; }
+a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px solid #a4c7ff; outline-offset: -2px; }
+@media (max-width: 350px) {
+  .topbar .left, .topbar .right { flex-basis: 50px; }
+  .mmg-brand { gap: 5px; }
+  .mmg-mark { width: 22px; height: 22px; }
+  .hero-pnl { gap: 5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pill-dot.pulse, .live-chart-dot, .skel { animation: none !important; }
+}
+
+.desk-intro { margin: 18px 0 16px; }
+.desk-intro h2 { font-size: clamp(1.55rem, 7vw, 2.1rem); line-height: 1.12; letter-spacing: -.05em; margin: 0 0 5px; }
+.desk-intro p { font-size: .94rem; color: var(--secondary); margin: 0; }
