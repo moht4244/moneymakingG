@@ -140,6 +140,7 @@
     if (a === "home") return { name: "home" };
     if (a === "markets" || a === "marknad") return { name: "markets" };
     if (a === "watch" || a === "bevaka" || a === "requests") return { name: "watch" };
+    if (a === "nyheter" || a === "news") return { name: "news" };
     if (a === "activity" || a === "live" || a === "handelser") return { name: "live" };
     if (a === "account" || a === "mer") return { name: "account" };
     if (a === "awards" || a === "topplista") return { name: "awards" };
@@ -636,6 +637,17 @@
   }
 
   /* ---------- 1. HEM (Portfolio & Positions ONLY) ---------- */
+  function deskQuickLinks() {
+    const links = [
+      ["#/live", "Botarnas snack", "activity"],
+      ["#/news", "Nyheter", "watch"],
+      ["#/bots", "Botar", "account"],
+      ["#/affarer", "Historik", "markets"]
+    ];
+    return `<nav class="desk-shortcuts" aria-label="Genvägar">${links.map(([href, label, icon]) =>
+      `<a href="${href}" data-nav="${href}"><span aria-hidden="true">${svg(icon)}</span>${label}</a>`).join("")}</nav>`;
+  }
+
   function renderHome() {
     const d = state.desk;
     if (state.loading && !d) return skeleton();
@@ -656,7 +668,7 @@
       right: `<span class="pill pill-muted"><span class="pill-dot pulse"></span>${h(d.schedule || "24/7")}</span>`
     })}
     <div class="screen"><div class="page desk-home">
-      <header class="desk-intro"><h2>Portfölj</h2><p>Värde, resultat och öppna positioner.</p></header>
+      <header class="desk-intro"><h2>Portfölj</h2>${freshnessBlock()}</header>
 
       <div class="hero-card">
         ${heroPnlBlock(d)}
@@ -667,6 +679,7 @@
           <div class="p-stat"><div class="k">Reserv</div><div class="v nums">${h(resPct)}%</div></div>
         </div>
       </div>
+      ${deskQuickLinks()}
       <div class="segments segments-scroll live-ranges" data-role="live-range">
         ${liveRangeButtons()}
       </div>
@@ -1116,6 +1129,42 @@
     return out;
   }
 
+  function renderNews() {
+    const sources = ["bbc.co.uk", "bbc.com", "sec.gov", "federalreserve.gov", "coindesk.com"];
+    const isNews = (it) => it && (it.from_bot || it.bot) === "newsfeed" &&
+      /^(Nyhetskollen:|Väntar på första kontrollen av offentliga nyhetskällor|Nyhetskällorna har inte uppdaterats nyligen|Inga aktuella offentliga nyhetskällor kunde verifieras)/.test(it.text || "");
+    const all = [state.chatter, state.live, state.activity].flatMap((f) =>
+      f && Array.isArray(f.items) ? f.items : []).filter(isNews)
+      .sort((a, b) => (parseTs(b.ts)?.getTime() || 0) - (parseTs(a.ts)?.getTime() || 0));
+    const seen = new Set();
+    const rows = all.filter((it) => {
+      if (seen.has(it.text)) return false;
+      seen.add(it.text);
+      return true;
+    }).slice(0, 24);
+    const cards = rows.map((it) => {
+      const match = it.text.match(/\s+(https:\/\/[^\s]+)\s*$/);
+      let url = null;
+      if (match) {
+        try {
+          const u = new URL(match[1]);
+          if (u.protocol === "https:" && !u.username && !u.password && !u.port &&
+            sources.some((host) => u.hostname === host || u.hostname.endsWith("." + host))) url = u;
+        } catch (_) {}
+      }
+      return `<article class="card news-entry">
+        <h2>Nyhetskollen</h2><div class="news-time">${h(sthlmStamp(it.ts) || "Okänd tid")}</div>
+        <p>${h(url ? it.text.slice(0, match.index) : it.text)}</p>
+        ${url ? `<a class="news-source" href="${h(url.href)}" target="_blank" rel="noopener noreferrer">Öppna källan ↗</a>` : ""}
+      </article>`;
+    }).join("");
+    return `${topbar({ title: "Nyheter", back: "#/live", backLabel: "Live", right: pillPaperOrLive(state.desk && state.desk.mode) })}
+      <div class="screen"><div class="page news-page">
+        <header class="desk-intro"><h2>Nyhetskollen</h2><p>Offentliga källor. Nyheterna påverkar inte handeln.</p></header>
+        ${cards || (state.loading ? skeleton() : emptyView("Inga rapporter att visa", "Nyhetsboten kan sakna uppdaterad data. Det betyder inte att inget har hänt."))}
+      </div></div>`;
+  }
+
   function liveKindMatch(kind, filter) {
     const k = String(kind || "").toLowerCase();
     if (!filter || filter === "all") return true;
@@ -1212,7 +1261,10 @@
     return `${topbar({ title: "Live", right: pillPaperOrLive(state.desk && state.desk.mode) })}
     <div class="screen"><div class="page live-page">
       <p class="live-lead">Botarna frågar varandra och svarar med riktig data. Uppdateras varje minut.</p>
-      <button type="button" class="btn btn-primary talk-bots-btn" data-talk-bots="">Prata med bottarna</button>
+      <div class="live-tools">
+        <button type="button" class="btn btn-primary talk-bots-btn" data-talk-bots="">Prata med bottarna</button>
+        <a href="#/news" data-nav="#/news" class="live-news-link">Nyhetskollen →</a>
+      </div>
       <div class="filters">
         ${kindFilters.map(([id, lab]) => `<button data-filter="${id}" class="${state.activityFilter === id ? "on" : ""}">${lab}</button>`).join("")}
       </div>
@@ -1674,7 +1726,7 @@
     if (route.name === "chat") return "";
     if (route.name === "markets") return "markets";
     if (route.name === "watch") return "watch";
-    if (route.name === "activity" || route.name === "live") return "live";
+    if (route.name === "activity" || route.name === "live" || route.name === "news") return "live";
     if (route.name === "account" || route.name === "bots" || route.name === "bot" || route.name === "regler" || route.name === "awards" || route.name === "affarer" || route.name === "ranking" || route.name === "kalender" || route.name === "livekrav") return "account";
     return "home";
   }
@@ -1962,6 +2014,7 @@
     else if (route.name === "chat") body = renderChat();
     else if (route.name === "bots") body = renderBots();
     else if (route.name === "bot") body = renderBot();
+    else if (route.name === "news") body = renderNews();
     else if (route.name === "activity" || route.name === "live") body = renderLive();
     else if (route.name === "regler") body = renderRegler();
     else if (route.name === "affarer") { bindUI(); body = window.DeskPages ? DeskPages.renderTrades(state) : renderAccount(); }
@@ -2109,20 +2162,22 @@
   async function pollSnapshot() {
     if (document.hidden || !(DeskAPI.isUnlocked && DeskAPI.isUnlocked())) return;
     try {
-      const [desk, live, act, moods, reqs] = await Promise.all([
+      const [desk, live, act, moods, reqs, ch] = await Promise.all([
         DeskAPI.getState().catch(() => null),
         DeskAPI.getLive ? DeskAPI.getLive().catch(() => null) : null,
         DeskAPI.getActivity({ kind: state.activityFilter }).catch(() => null),
         DeskAPI.getMoods ? DeskAPI.getMoods().catch(() => null) : null,
-        DeskAPI.getRequests ? DeskAPI.getRequests().catch(() => null) : null
+        DeskAPI.getRequests ? DeskAPI.getRequests().catch(() => null) : null,
+        ["live", "news"].includes(state.route.name) && DeskAPI.getChatter ? DeskAPI.getChatter().catch(() => null) : null
       ]);
       if (desk) { state.desk = desk; if (window.DeskLive) DeskLive.setDesk(desk, DeskAPI._snap ? DeskAPI._snap() : null); }
       if (live) state.live = live;
+      if (ch) state.chatter = ch;
       if (act) state.activity = act;
       if (moods) state.moods = moods;
       if (reqs) state.requests = reqs;
       await loadFun();
-      if (["home", "markets", "watch", "bots", "account", "chat", "regler", "awards", "activity", "live"].includes(state.route.name)) {
+      if (["home", "markets", "watch", "bots", "account", "chat", "regler", "awards", "activity", "live", "news"].includes(state.route.name)) {
         render({ keepScroll: true });
       }
     } catch (_) {}
@@ -2184,7 +2239,7 @@
         refreshWatchQuotes(false);
         return;
       }
-      if (r.name === "activity" || r.name === "live") {
+      if (r.name === "activity" || r.name === "live" || r.name === "news") {
         state.loading = true;
         render();
         const [act, live, ch] = await Promise.all([
@@ -2818,9 +2873,9 @@
     loadRoute();
     DeskAPI.openStream({
       state(s) { state.desk = Object.assign(state.desk || {}, s); render({ keepScroll: true }); },
-      activity(a) { if (a) { state.activity = a; if (state.route.name === "activity" || state.route.name === "live") render({ keepScroll: true }); } },
-      live(a) { if (a) { state.live = a; if (state.route.name === "live") render({ keepScroll: true }); } },
-      chatter(a) { if (a) { state.chatter = a; if (state.route.name === "live") render({ keepScroll: true }); } },
+      activity(a) { if (a) { state.activity = a; if (["activity", "live", "news"].includes(state.route.name)) render({ keepScroll: true }); } },
+      live(a) { if (a) { state.live = a; if (["live", "news"].includes(state.route.name)) render({ keepScroll: true }); } },
+      chatter(a) { if (a) { state.chatter = a; if (["live", "news"].includes(state.route.name)) render({ keepScroll: true }); } },
       moods(m) { if (m) { state.moods = m; if (state.route.name === "markets") render({ keepScroll: true }); } },
       requests(rq) { if (rq) { state.requests = rq; if (state.route.name === "watch") render({ keepScroll: true }); } },
       tick() { /* snapshot poll refreshes every minute */ }
