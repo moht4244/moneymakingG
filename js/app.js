@@ -57,8 +57,8 @@
   }
   const BOT_GROUPS = [
     { title: "Kärnan", names: ["scanner", "analyst", "brain", "executor", "risk", "meme_test"] },
-    { title: "Marknaden", names: ["regime", "majors", "assets", "research", "whale", "sentiment", "newsfeed", "social"] },
-    { title: "Skydd & portfölj", names: ["rug_guard", "portfolio", "reviewer", "shadow", "telegram"] }
+    { title: "Marknaden", names: ["regime", "majors", "assets", "research", "whale", "sentiment", "newsfeed", "social", "ai_news", "ai_grok", "ai_claude"] },
+    { title: "Skydd & portfölj", names: ["rug_guard", "skeptic", "portfolio", "reviewer", "shadow", "telegram"] }
   ];
   const MAJORS = new Set(["SOL", "JUP", "JTO", "BONK", "WIF", "PYTH", "RAY"]);
   const LANE_LABELS = { memecoins: "Memecoins", majors: "Större coins", gold: "Guld", commodities: "Råvaror", stocks: "Aktier", assets: "Tillgångar", meme_test: "Test-pott" };
@@ -225,7 +225,7 @@
   const CHART_RANGES = [["today", "Idag"], ["7d", "7 d"], ["30d", "30 d"], ["month", "Denna månad"], ["year", "År"], ["start", "Sedan start"]];
 
   const LIVE_RANGES = [["1m", "1m"], ["1H", "1H"], ["1D", "1D"], ["1V", "1V"], ["1M", "1M"], ["all", "Allt"]];
-  const LIVE_TO_SNAP = { "1m": "today", "1H": "today", "1D": "today", "1V": "7d", "1M": "month", all: "start" };
+  const LIVE_TO_SNAP = { "1m": "today", "1H": "today", "1D": "today", "1V": "7d", "1M": "30d", all: "start" };
   function liveRangeButtons() {
     return LIVE_RANGES.map(([id, lab]) => `<button type="button" data-live-range="${id}" class="${state.liveRange === id ? "on" : ""}">${lab}</button>`).join("");
   }
@@ -241,8 +241,9 @@
   function chartSummary(c) {
     if (!c || c.start_equity == null || c.end_equity == null) return "";
     const chg = c.change_usd, pct = c.change_pct;
+    const label = CHART_RANGES.find((x) => x[0] === c.range);
     return `<div class="chart-summary">
-      <div class="muted small">Start ${h(fmtUsd(c.start_equity, { exact: true }))} → nu ${h(fmtUsd(c.end_equity, { exact: true }))}</div>
+      <div class="muted small">${label ? h(label[1]) + ": " : ""}Start ${h(fmtUsd(c.start_equity, { exact: true }))} → nu ${h(fmtUsd(c.end_equity, { exact: true }))}</div>
       <div class="chg ${chgClass(chg)} nums">${chg >= 0 ? "+" : ""}${h(fmtUsd(chg, { exact: true }))} <span class="sub">(${h(fmtPct(pct))})</span></div>
     </div>`;
   }
@@ -372,7 +373,9 @@
 
   function matchesLane(item, filter) {
     if (!filter || filter === "all") return true;
-    return laneOf(item) === filter;
+    const lane = laneOf(item);
+    if (filter === "assets") return ["assets", "gold", "commodities", "stocks"].includes(lane);
+    return lane === filter;
   }
 
   function laneChip(lane) {
@@ -475,7 +478,7 @@
 
   function buildLabel() {
     const raw = String(window.MMG_BUILD || "").trim() || "v15-20261125";
-    const m = raw.match(/^(v\d+)-(\d{4})(\d{2})(\d{2})$/);
+    const m = raw.match(/^(v\d+(?:\.\d+)*)-(\d{4})(\d{2})(\d{2})$/);
     if (!m) return raw;
     const months = ["jan", "feb", "mars", "apr", "maj", "juni", "juli", "aug", "sep", "okt", "nov", "dec"];
     const mon = months[Number(m[3]) - 1] || m[3];
@@ -761,10 +764,10 @@
     const d = state.desk;
     if (state.loading && !d) return `${topbar({ title: "Marknad" })}${skeleton()}`;
     if (state.error && !d) return errorView(state.error);
-    const regimeRaw = (d && d.market && d.market.regime) || "GREEN";
+    const regimeRaw = (d && d.market && d.market.regime) || "";
     const regime = ({ GREEN: "RISK_ON", QUIET: "CAUTION", RED: "RISK_OFF" })[regimeRaw] || regimeRaw;
-    const regimeLabel = regime === "RISK_OFF" ? "RÖTT · inga nya köp" : regime === "CAUTION" ? "LUGNT · max 1 position" : "GRÖNT · köper som vanligt";
-    const regimeCls = regime === "RISK_OFF" ? "off" : regime === "CAUTION" ? "caution" : "on";
+    const regimeLabel = !regime ? "Okänt just nu" : regime === "RISK_OFF" ? "RÖTT · inga nya köp" : regime === "CAUTION" ? "LUGNT · max 1 position" : "GRÖNT · köper som vanligt";
+    const regimeCls = !regime ? "" : regime === "RISK_OFF" ? "off" : regime === "CAUTION" ? "caution" : "on";
     const btc = (d && d.market && d.market.btc) || {};
     const sol = (d && d.market && d.market.sol) || {};
 
@@ -1394,8 +1397,7 @@
         <div class="row"><div class="row-body"><div class="row-title">Schema</div></div><div class="row-meta">${h((d && d.schedule) || "24/7")}</div></div>
         <div class="row"><div class="row-body"><div class="row-title">Anslutning</div></div><div class="row-meta tiny">${unlocked ? "Inloggad" : "Utloggad"}</div></div>
         ${unlocked ? `<div class="row"><div class="row-body"><div class="row-title">Session</div><div class="row-sub">Koden sparas inte. Logga ut härifrån.</div></div><button type="button" class="copy-btn" data-action="logout">Logga ut</button></div>` : ""}
-        <div class="row"><div class="row-body"><div class="row-title">Notiser</div><div class="row-sub">Notis vid köp, sälj och stopp</div></div>
-          <button class="copy-btn" data-action="notify">Slå på</button>
+        <div class="row"><div class="row-body"><div class="row-title">Notiser</div><div class="row-sub">Köp, sälj och stopp kommer i Telegram. Appen kan inte skicka notiser än.</div></div>
         </div>
         ${window.DeskFun ? DeskFun.soundToggle() : ""}
         <div class="row"><div class="row-body"><div class="row-title">Version</div><div class="row-sub">${h(buildLabel())}</div></div></div>
@@ -1582,8 +1584,8 @@
       ${a.notes ? `<p class="muted" style="font-size:14px;margin:4px 0 12px;line-height:1.4">${h(a.notes)}</p>` : ""}
       <div class="card">
         ${(a.layers || []).map((l) => {
-          const st = l.pass ? "pass" : (l.status === "warn" ? "warn" : "fail");
-          const mark = st === "pass" ? "✓" : st === "warn" ? "!" : "✕";
+          const st = l.pass ? "pass" : (l.pass === false || l.status === "fail" ? "fail" : l.status === "warn" ? "warn" : "unknown");
+          const mark = st === "pass" ? "✓" : st === "warn" ? "!" : st === "unknown" ? "?" : "✕";
           return `<div class="layer">
             <div class="layer-ico ${st}">${mark}</div>
             <div class="row-body">
@@ -1998,6 +2000,17 @@
       </div></div>`;
   }
 
+  // Text the user is typing (or has typed but not sent) must survive a background refresh.
+  function isTyping() {
+    return Array.from($app.querySelectorAll("input:not([type=checkbox]):not([type=radio]), textarea"))
+      .some((el) => el === document.activeElement || el.value !== el.defaultValue);
+  }
+  let refreshTimer = 0;
+  function backgroundRender() {
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(() => { if (!isTyping()) render({ keepScroll: true }); }, 50);
+  }
+
   function render(opts) {
     bindUI();
     const keep = !(opts && opts.keepScroll === false);
@@ -2032,7 +2045,17 @@
     if (body && body.indexOf('<div class="page">') >= 0) {
       body = body.replace('<div class="page">', '<div class="page">' + freshnessBlock());
     }
+    // Keep a running chart (and the user's zoom) instead of building it again.
+    const charts = ["equity-live", "coin-live"].map((id) => document.getElementById(id));
+    const statuses = charts.map((el) => { const st = el && el.parentElement.querySelector(".live-chart-status"); return st ? st.textContent : ""; });
     $app.innerHTML = `${body}${needsAuth ? "" : tabbar(tabFor(route))}${lightbox()}<div class="toast ${state.toast ? "show" : ""}" id="toast">${h(state.toast)}</div>`;
+    charts.forEach((old, i) => {
+      const next = old && document.getElementById(old.id);
+      if (!next) return;
+      next.replaceWith(old);
+      const st = old.parentElement.querySelector(".live-chart-status");
+      if (st) st.textContent = statuses[i];
+    });
     ensurePtr();
     if (snap) restoreScroll(snap);
     requestAnimationFrame(() => {
@@ -2178,11 +2201,15 @@
       if (reqs) state.requests = reqs;
       await loadFun();
       if (["home", "markets", "watch", "bots", "account", "chat", "regler", "awards", "activity", "live", "news"].includes(state.route.name)) {
-        render({ keepScroll: true });
+        backgroundRender();
       }
     } catch (_) {}
   }
   setInterval(pollSnapshot, 60000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || !(DeskAPI.isUnlocked && DeskAPI.isUnlocked())) return;
+    DeskAPI.loadSnap().catch(() => {}).then(pollSnapshot); // back in the app: get fresh numbers
+  });
   if (window.DeskLive) {
     DeskLive.configure({ fmtUsd, fmtPct, chgClass, isUnlocked: () => !!(DeskAPI.isUnlocked && DeskAPI.isUnlocked()) });
   }
@@ -2206,10 +2233,9 @@
         state.loading = true;
         render();
         const [c] = await Promise.all([
-          DeskAPI.getChart(state.chartRange)
+          DeskAPI.getChart(LIVE_TO_SNAP[state.liveRange] || "today")
         ]);
         state.chart = c;
-        if (c && c.range && c.range !== state.chartRange) state.chartRange = c.range;
         state.loading = false;
         render({ keepScroll: false });
         return;
@@ -2261,12 +2287,14 @@
         state.coinStats = null;
         state.coinScrub = null;
         render();
-        state.coin = await DeskAPI.getCoin(r.mint);
+        const coin = await DeskAPI.getCoin(r.mint);
+        if (state.route !== r) return; // the user has already moved on
+        state.coin = coin;
         state.loading = false;
         render();
         if (window.DeskCoin && DeskCoin.loadChart) {
           await DeskCoin.loadChart(state);
-          if (state.route.name === "coin") render({ keepScroll: true });
+          if (state.route.name === "coin") backgroundRender();
         }
         return;
       }
@@ -2274,7 +2302,9 @@
         state.loading = true;
         state.audit = null;
         render();
-        state.audit = await DeskAPI.getAudit(r.mint);
+        const audit = await DeskAPI.getAudit(r.mint);
+        if (state.route !== r) return;
+        state.audit = audit;
         state.loading = false;
         render();
         return;
@@ -2283,7 +2313,9 @@
         state.loading = true;
         state.bot = null;
         render();
-        state.bot = await DeskAPI.getBotDecisions(r.bot);
+        const bot = await DeskAPI.getBotDecisions(r.bot);
+        if (state.route !== r) return;
+        state.bot = bot;
         state.loading = false;
         render();
         return;
@@ -2376,7 +2408,7 @@
     }
   }
 
-  async function submitWatchRequest(symbol, assetType, note, alertAboveRaw, alertBelowRaw) {
+  async function submitWatchRequest(symbol, assetType, note, alertAboveRaw, alertBelowRaw, shownSymbol) {
     const clean = String(symbol || "").trim().replace(/^\$/, "");
     if (!clean) {
       state.reqError = "Skriv en symbol eller mint-adress först.";
@@ -2400,7 +2432,7 @@
         const list = readLocalRequests();
         const item = {
           id: "loc-" + Date.now(),
-          symbol: clean.length >= 32 ? clean.slice(0, 6).toUpperCase() : clean.toUpperCase(),
+          symbol: String(shownSymbol || (clean.length >= 32 ? clean.slice(0, 6) : clean)).toUpperCase(),
           mint: clean.length >= 32 ? clean : null,
           asset_type: assetType || "auto",
           note: String(note || "").trim(),
@@ -2603,7 +2635,7 @@
       render({ keepScroll: true });
       if (window.DeskCoin && DeskCoin.loadChart) {
         DeskCoin.loadChart(state).then(() => {
-          if (state.route.name === "coin") render({ keepScroll: true });
+          if (state.route.name === "coin") backgroundRender();
         });
       }
       return;
@@ -2651,7 +2683,7 @@
       const tp = quickWatch.getAttribute("data-quick-type") || "auto";
       state.reqFormSym = quickWatch.getAttribute("data-quick-watch") || sym;
       state.reqFormType = tp;
-      submitWatchRequest(sym, tp, "");
+      submitWatchRequest(sym, tp, "", "", "", quickWatch.getAttribute("data-quick-watch"));
       return;
     }
     const fill = e.target.closest("[data-fill-sym]");
@@ -2836,10 +2868,6 @@
         navigator.clipboard.writeText(addr).then(() => toast("Adressen kopierad")).catch(() => toast(addr));
       } else { toast(addr); }
     }
-    if (act === "notify") {
-      if (!("Notification" in window)) { toast("Notiser stöds inte"); return; }
-      Notification.requestPermission().then((p) => toast(p === "granted" ? "Notiser på" : "Tillåtelse nekad"));
-    }
   });
 
   document.addEventListener("touchstart", ptrOnStart, { passive: true });
@@ -2868,16 +2896,32 @@
 
   DeskAPI.captureTokenFromUrl();
   state.route = parseRoute();
-  const boot = () => {
+  const boot = (login) => {
+    if (login === "offline") {
+      state.lockError = "Ingen kontakt med servern. Din inloggning är sparad. Appen öppnas när nätet är tillbaka.";
+      const retry = () => DeskAPI.tryRememberedUnlock().catch(() => false).then((ok) => {
+        if (ok === "offline") return;
+        clearInterval(timer);
+        window.removeEventListener("online", retry);
+        if (DeskAPI.isUnlocked() && state.lockError) { state.lockError = null; state.loading = true; start(); }
+      });
+      const timer = setInterval(retry, 30000);
+      window.addEventListener("online", retry);
+    }
+    start();
+  };
+  let stream = null;
+  const start = () => {
     render();
     loadRoute();
-    DeskAPI.openStream({
-      state(s) { state.desk = Object.assign(state.desk || {}, s); render({ keepScroll: true }); },
-      activity(a) { if (a) { state.activity = a; if (["activity", "live", "news"].includes(state.route.name)) render({ keepScroll: true }); } },
-      live(a) { if (a) { state.live = a; if (["live", "news"].includes(state.route.name)) render({ keepScroll: true }); } },
-      chatter(a) { if (a) { state.chatter = a; if (["live", "news"].includes(state.route.name)) render({ keepScroll: true }); } },
-      moods(m) { if (m) { state.moods = m; if (state.route.name === "markets") render({ keepScroll: true }); } },
-      requests(rq) { if (rq) { state.requests = rq; if (state.route.name === "watch") render({ keepScroll: true }); } },
+    if (stream) stream.close();
+    stream = DeskAPI.openStream({
+      state(s) { state.desk = Object.assign(state.desk || {}, s); backgroundRender(); },
+      activity(a) { if (a) { state.activity = a; if (["activity", "live", "news"].includes(state.route.name)) backgroundRender(); } },
+      live(a) { if (a) { state.live = a; if (["live", "news"].includes(state.route.name)) backgroundRender(); } },
+      chatter(a) { if (a) { state.chatter = a; if (["live", "news"].includes(state.route.name)) backgroundRender(); } },
+      moods(m) { if (m) { state.moods = m; if (state.route.name === "markets") backgroundRender(); } },
+      requests(rq) { if (rq) { state.requests = rq; if (state.route.name === "watch") backgroundRender(); } },
       tick() { /* snapshot poll refreshes every minute */ }
     });
   };

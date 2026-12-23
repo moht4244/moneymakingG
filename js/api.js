@@ -121,6 +121,9 @@
   let unlocked = false;
   let snapTimer = 0;
   let snapInflight = null;
+  let snapLoadedAt = 0;
+  // GitHub allows 60 calls an hour without login and the desk publishes about every 75 s.
+  const REFRESH_MS = 75000;
 
   function onHostedPages() {
     return /\.github\.io$/i.test(location.hostname);
@@ -174,13 +177,11 @@
   const REF_API = "https://api.github.com/repos/moht4244/moneymakingG/git/refs/heads/data";
 
   async function envFromGithubContents(url) {
-    const r = await fetchJsonCors(url + (url.indexOf("?") >= 0 ? "&" : "?") + "t=" + Date.now(), {
-      headers: { Accept: "application/vnd.github+json" }
-    });
+    // Raw: the JSON form has no content for files over 1 MB, and the snapshot is about 3 MB.
+    // no-cache asks GitHub if it changed, so an unchanged snapshot is not downloaded again.
+    const r = await fetchJsonCors(url, { cache: "no-cache", headers: { Accept: "application/vnd.github.raw+json" } });
     if (!r || !r.ok) return null;
-    const j = await r.json();
-    const text = atob(String(j.content || "").replace(/\n/g, ""));
-    const env = JSON.parse(text);
+    const env = await r.json();
     return looksLikeSnap(env) ? env : null;
   }
 
@@ -221,6 +222,18 @@
     throw err;
   }
 
+  function snapTime(s) {
+    const t = Date.parse((s && s.generated_at) || "");
+    return isFinite(t) ? t : 0;
+  }
+
+  // The fallback CDNs can be hours old: never replace newer numbers with older ones.
+  function takeSnap(next) {
+    if (!snapCache || snapTime(next) >= snapTime(snapCache)) snapCache = next;
+    snapLoadedAt = Date.now();
+    return snapCache;
+  }
+
   function snapGeneratedAt() {
     return (snapCache && snapCache.generated_at) || null;
   }
@@ -250,7 +263,7 @@
     const env = await fetchSnapEnv();
     const key = await snapDeriveKey(secret, env.salt, env.iter);
     try {
-      snapCache = await decryptWithKey(env, key);
+      takeSnap(await decryptWithKey(env, key));
     } catch (_) {
       const err = new Error("bad_passcode");
       err.code = "bad_passcode";
@@ -290,14 +303,19 @@
     let stored = null;
     try { stored = JSON.parse(localStorage.getItem(REMEMBER_KEY) || ""); } catch (_) { stored = null; }
     if (!stored || (!stored.raw && !stored.key)) return false;
+    let env;
     try {
-      const env = await fetchSnapEnv();
+      env = await fetchSnapEnv();
+    } catch (_) {
+      return "offline"; // no network says nothing about the saved login: keep it
+    }
+    try {
       if (stored.salt !== env.salt || Number(stored.iter) !== Number(env.iter)) {
         localStorage.removeItem(REMEMBER_KEY);
         return false;
       }
       const key = await importStoredKey(stored);
-      snapCache = await decryptWithKey(env, key);
+      takeSnap(await decryptWithKey(env, key));
       snapKey = key;
       unlocked = true;
       startSnapRefresh();
@@ -328,9 +346,10 @@
     return err;
   }
 
-  async function loadSnap() {
+  async function loadSnap(force) {
     if (!snapKey) return null;
     if (snapInflight) return snapInflight;
+    if (!force && snapCache && Date.now() - snapLoadedAt < REFRESH_MS - 5000) return snapCache;
     snapInflight = (async () => {
       try {
         let env;
@@ -343,8 +362,7 @@
           throw err;
         }
         try {
-          snapCache = await decryptWithKey(env, snapKey);
-          return snapCache;
+          return takeSnap(await decryptWithKey(env, snapKey));
         } catch (e) {
           // Salt rotation, stale key, or iOS OperationError — ask for the code again.
           logout();
@@ -359,7 +377,7 @@
 
   function startSnapRefresh() {
     if (snapTimer) return;
-    snapTimer = setInterval(() => { if (isUnlocked()) loadSnap().catch(() => {}); }, 60000);
+    snapTimer = setInterval(() => { if (isUnlocked() && !document.hidden) loadSnap().catch(() => {}); }, REFRESH_MS);
   }
 
   function fromSnap(path) {
@@ -806,7 +824,7 @@
     onHostedPages,
     snapGeneratedAt,
     loadSnap,
-    refreshSnap: loadSnap,
+    refreshSnap: () => loadSnap(true),
     plainReason,
 
     async getFun(period) {
@@ -881,7 +899,7 @@
     screenUrl() {
       if (onHostedPages()) return "";
       const t = getToken();
-      return apiUrl("/api/screen.jpg") + (t ? "?token=" + encodeURIComponent(t) : "") + "&_=" + Date.now();
+      return apiUrl("/api/screen.jpg") + "?_=" + Date.now() + (t ? "&token=" + encodeURIComponent(t) : "");
     },
 
     async getLive() {
@@ -1061,6 +1079,7 @@
         if (!isUnlocked()) return { close() {} };
         startSnapRefresh();
         const id = setInterval(() => {
+          if (document.hidden) return;
           loadSnap().then((s) => {
             if (!s) return;
             if (handlers.state) handlers.state(s.state);
@@ -1071,7 +1090,7 @@
             if (handlers.requests && s.requests) handlers.requests({ items: s.requests, watching: (s.state && s.state.watching) || [] });
             if (handlers.tick) handlers.tick({ ts: Date.now() });
           }).catch(() => {});
-        }, 60000);
+        }, REFRESH_MS);
         return { close() { clearInterval(id); } };
       }
       const t = getToken();

@@ -1,5 +1,5 @@
 /* Moneymaking G service worker — network-first for the shell (index + JS), cache-first for assets */
-const CACHE = "moneymaking-g-v15.15";
+const CACHE = "moneymaking-g-v15.16";
 const PRECACHE = [
   "./css/app.css",
   "./sounds/kaching.wav",
@@ -34,12 +34,14 @@ function isShell(request, url) {
   const dest = request.destination;
   if (dest === "script" || dest === "document" || dest === "style") return true;
   const path = url.pathname;
-  return /\/index\.html$|\/sw\.js$|\/js\/[^/]+\.js$|\/css\/[^/]+\.css$|\/version\.txt$|\/$/.test(path);
+  return /\/index\.html$|\/sw\.js$|\/js\/[^/]+\.js$|\/css\/[^/]+\.css$|\/$/.test(path);
 }
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
+  // Prices, the snapshot and the version check must always be fresh: leave them to the browser.
+  if (url.origin !== self.location.origin || url.pathname.endsWith("/version.txt")) return;
   if (url.pathname.includes("/api/") || url.searchParams.has("stream")) {
     event.respondWith(fetch(event.request));
     return;

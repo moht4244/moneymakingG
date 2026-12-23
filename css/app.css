@@ -495,6 +495,7 @@ img { display: block; max-width: 100%; }
 }
 .layer-ico.pass { background: var(--green-dim); color: var(--green); }
 .layer-ico.fail { background: var(--red-dim); color: var(--red); }
+.layer-ico.unknown { background: rgba(142,142,147,0.18); color: #8E8E93; }
 .layer-ico.warn { background: var(--orange-dim); color: var(--orange); }
 .layer-name { font-weight: 650; font-size: 16px; letter-spacing: -0.3px; }
 .layer-n { color: var(--secondary); font-weight: 500; font-size: 13px; margin-right: 4px; }

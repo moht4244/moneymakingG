@@ -118,6 +118,7 @@
       priceFormat: { type: "custom", formatter: (v) => fmtPrice(v, kind), minMove: kind === "usd" ? 0.01 : 1e-12 }
     });
     const c = { chart, series, el, rangeId, kind, lastT: 0, first: null, extraPrices: [] };
+    followUser(c);
     // keep the open position's entry line inside the visible price range
     series.applyOptions({ autoscaleInfoProvider: (orig) => {
       const res = orig();
@@ -169,7 +170,26 @@
     void d.offsetWidth;
     d.classList.add("beat");
   }
+  // Once the user has dragged or pinched the chart, live ticks must not move it back.
+  function followUser(c) {
+    const span = () => { try { return c.chart.timeScale().getVisibleLogicalRange(); } catch (_) { return null; } };
+    let before = null;
+    const down = () => { c.touching = true; before = before || span(); };
+    const up = () => {
+      const a = before, b = span();
+      before = null;
+      c.touching = false;
+      if (!a || !b) return;
+      const w = a.to - a.from;
+      if (Math.abs(b.from - a.from) > w * 0.05 || Math.abs(b.to - a.to) > w * 0.05) c.userMoved = true;
+    };
+    c.el.ontouchstart = c.el.onmousedown = down;
+    c.el.ontouchend = c.el.ontouchcancel = c.el.onmouseup = c.el.onmouseleave = (e) => {
+      if (c.touching && !(e.touches && e.touches.length)) up();
+    };
+  }
   function fitWindow(c, rangeId, firstDataT) {
+    if (c.userMoved || c.touching) return;
     const r = rangeOf(rangeId);
     const now = Math.floor(Date.now() / 1000);
     try {
@@ -508,6 +528,7 @@
   }
   function setHomeRange(id) {
     home.range = rangeOf(id).id;
+    if (home.chart) home.chart.userMoved = false; // tapping a period shows that period again
     mountHome();
   }
 

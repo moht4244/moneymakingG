@@ -592,6 +592,7 @@
           (window.DeskChartLive && window.LightweightCharts ? Promise.resolve(null) : DeskMarket.ohlcv({ mint: isMint(c.mint) ? c.mint : "", symbol: c.symbol, id: c.mint, lane: c.lane, category: c.lane, venue: c.venue, chart: c.chart }, tf)),
           (!tickerOnly && isMint(c.mint) && (c.lane || "").indexOf("meme") === 0) ? DeskMarket.tokenStats(c.mint).catch(() => null) : (isMint(c.mint) && c.lane !== "majors" ? DeskMarket.tokenStats(c.mint).catch(() => null) : null)
         ]);
+        if (state.coin !== c) return; // another coin was opened while this one loaded
         state.coinChart = chart;
         if (stats) {
           state.coinStats = stats;
@@ -606,6 +607,7 @@
           if (!c.name && stats.name) c.name = stats.name;
         }
       } catch (_) {
+        if (state.coin !== c) return;
         const fb = fromSnapSeries(c, tfOf(tf)) || [];
         const nowMs = Date.now();
         state.coinChart = { points: fb.length >= 2 ? fb : [], source: "desk", tf, t0: nowMs - tfOf(tf).ms, t1: nowMs };
